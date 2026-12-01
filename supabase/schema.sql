@@ -614,6 +614,8 @@ begin
     end if;
     if reply is not null then
       insert into public.chat_messages (room_id, sender_id, body) values (p_room, r.owner_id, reply);
+      -- 답장했으니 내 메시지는 '읽음'
+      update public.chat_rooms set owner_read = greatest(owner_read, m.id) where id = p_room;
     end if;
   end if;
   return jsonb_build_object('id', m.id, 'from', (select nickname from public.profiles where id = me),
@@ -630,6 +632,16 @@ begin
   set owner_read = case when owner_id = me then greatest(owner_read, p_last) else owner_read end,
       guest_read = case when guest_id = me then greatest(guest_read, p_last) else guest_read end
   where id = p_room;
+end $$;
+
+-- 상대가 마지막으로 읽은 메시지 id → 내 메시지의 '전송됨 / 읽음' 표시
+create or replace function public.room_read(p_room bigint)
+returns bigint language plpgsql stable security definer set search_path = '' as $$
+declare
+  me uuid := public._me();
+  r public.chat_rooms := public._my_room(p_room, me);
+begin
+  return case when r.owner_id = me then r.guest_read else r.owner_read end;
 end $$;
 
 create or replace function public.leave_room(p_room bigint)
@@ -661,14 +673,14 @@ revoke all on function public.user_exists(text), public.list_posts(text), public
   public.toggle_like(bigint), public.add_view(bigint), public.post_partners(bigint), public.list_reviews(),
   public.create_review(bigint, text, text[], text[], text), public.open_room(bigint), public.list_rooms(),
   public.room_messages(bigint, bigint), public.send_message(bigint, text), public.mark_read(bigint, bigint),
-  public.leave_room(bigint), public._in_room(bigint)
+  public.room_read(bigint), public.leave_room(bigint), public._in_room(bigint)
   from public, anon;
 grant execute on function public.user_exists(text), public.list_posts(text), public.create_post(jsonb),
   public.update_post(bigint, jsonb), public.delete_post(bigint), public.set_post_status(bigint, text, text),
   public.toggle_like(bigint), public.add_view(bigint), public.post_partners(bigint), public.list_reviews(),
   public.create_review(bigint, text, text[], text[], text), public.open_room(bigint), public.list_rooms(),
   public.room_messages(bigint, bigint), public.send_message(bigint, text), public.mark_read(bigint, bigint),
-  public.leave_room(bigint), public._in_room(bigint)
+  public.room_read(bigint), public.leave_room(bigint), public._in_room(bigint)
   to authenticated;
 
 
@@ -685,6 +697,21 @@ begin
      and not exists (select 1 from pg_publication_tables
                      where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'chat_messages') then
     alter publication supabase_realtime add table public.chat_messages;
+  end if;
+end $$;
+
+-- ── Realtime: 채팅방 읽음 위치 (상대가 읽으면 내 화면의 '전송됨'이 바로 '읽음'으로) ──
+grant select on public.chat_rooms to authenticated;
+drop policy if exists "채팅방 두 사람만 방 정보 읽기" on public.chat_rooms;
+create policy "채팅방 두 사람만 방 정보 읽기" on public.chat_rooms
+  for select to authenticated using ((select auth.uid()) in (owner_id, guest_id));
+
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (select 1 from pg_publication_tables
+                     where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'chat_rooms') then
+    alter publication supabase_realtime add table public.chat_rooms;
   end if;
 end $$;
 

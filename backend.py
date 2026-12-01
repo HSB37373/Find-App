@@ -323,7 +323,7 @@ def send_code_brevo(email, code):
     body = {
         "sender": {"name": "찾았대", "email": os.environ["BREVO_SENDER_EMAIL"]},
         "to": [{"email": email}],
-        "subject": "[찾았대] 학교 이메일 인증 코드",
+        "subject": "[찾았대] 회원가입 인증번호",
         "textContent": f"찾았대 인증 코드: {code}\n\n{CODE_TTL // 60}분 안에 앱에 입력해 주세요.\n본인이 가입하지 않았다면 이 메일은 무시하세요.",
         "htmlContent": "<div style='font-family:sans-serif;font-size:15px;line-height:1.6'>"
                        "<h2>찾았대 학교 이메일 인증</h2><p>아래 인증 코드를 찾았대 앱에 입력해 주세요.</p>"
@@ -356,7 +356,7 @@ def send_code(email, code):
         return
     sender = os.environ.get("SMTP_FROM") or os.environ["SMTP_USER"]
     msg = EmailMessage()
-    msg["Subject"] = "[찾았대] 학교 이메일 인증 코드"
+    msg["Subject"] = "[찾았대] 회원가입 인증번호"
     msg["From"] = formataddr(("찾았대", sender))
     msg["To"] = email
     msg.set_content(f"찾았대 인증 코드: {code}\n\n{CODE_TTL // 60}분 안에 앱에 입력해 주세요.\n"
@@ -887,7 +887,9 @@ def sample_reply(con, r, post):
     script = s["scripted_replies"].get(post["title"])
     text = (script[n - 1] if n <= len(script) else None) if script else secrets.choice(s["random_replies"])
     if text:
-        con.execute("insert into chat_messages(room_id, sender_id, body) values(?,?,?)", (r["id"], r["owner_id"], text))
+        cur = con.execute("insert into chat_messages(room_id, sender_id, body) values(?,?,?)", (r["id"], r["owner_id"], text))
+        # 답장했으니 손님 메시지는 '읽음'
+        con.execute("update chat_rooms set owner_read = max(owner_read, ?) where id = ?", (cur.lastrowid, r["id"]))
 
 
 @router.post("/api/chat/rooms/{rid}/messages")
@@ -917,6 +919,15 @@ def mark_read(rid: int, body: ReadIn, user=Depends(current_user)):
         col = side(r, user) + "_read"
         con.execute(f"update chat_rooms set {col} = max({col}, ?) where id = ?", (body.last_id, rid))
     return {"ok": True}
+
+
+@router.get("/api/chat/rooms/{rid}/read")
+def room_read(rid: int, user=Depends(current_user)):
+    """상대가 마지막으로 읽은 메시지 id — 내 메시지의 '전송됨 / 읽음' 표시용."""
+    with db() as con:
+        r = my_room(con, rid, user)
+        other = "guest" if side(r, user) == "owner" else "owner"
+        return {"other_read": r[other + "_read"]}
 
 
 @router.post("/api/chat/rooms/{rid}/leave")

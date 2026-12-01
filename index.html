@@ -322,6 +322,9 @@
     .msg.me .bubble{background:var(--brand);color:var(--brand-ink);border-radius:16px 4px 16px 16px;}
     .msg.them .bubble{background:var(--surface);border:1px solid var(--line);border-radius:4px 16px 16px 16px;}
     .msg-time{font-size:10.5px;color:var(--ink-3);margin-top:3px;}
+    .bubble-row{display:flex;align-items:flex-end;gap:5px;max-width:78%;}
+    .bubble-row .bubble{max-width:none;min-width:0;}
+    .msg-unread{flex:none;font-size:11px;font-weight:700;color:var(--warn);line-height:1;padding-bottom:2px;}
     .chat-ft{display:flex;gap:8px;padding:10px 12px calc(12px + env(safe-area-inset-bottom,0px));background:var(--surface);border-top:1px solid var(--line);flex-shrink:0;}
     .chat-inp{flex:1;padding:11px 15px;border:1px solid var(--line);border-radius:999px;font-size:14.5px;outline:none;background:var(--bg);min-width:0;}
     .chat-inp:focus{border-color:var(--brand);}
@@ -1044,6 +1047,7 @@ var serverApi={
   messages:function(rid,after){return req('GET','api/chat/rooms/'+rid+'/messages?after='+(after||0));},
   send:function(rid,text){return req('POST','api/chat/rooms/'+rid+'/messages',{text:text});},
   read:function(rid,lastId){return req('POST','api/chat/rooms/'+rid+'/read',{last_id:lastId});},
+  readState:function(rid){return req('GET','api/chat/rooms/'+rid+'/read');},
   leave:function(rid){return req('POST','api/chat/rooms/'+rid+'/leave');}
 };
 
@@ -1171,11 +1175,13 @@ function makeDemoApi(S){
         var p=post(r.post_id),script=p&&S.scripted_replies[p.title];
         var n=roomMsgs(r).filter(function(x){return x.from===ME;}).length;
         var rt=script?script[n-1]:S.random_replies[Math.floor(Math.random()*S.random_replies.length)];
-        if(rt)setTimeout(function(){addMsg(r,r.owner,rt);},1100);
+        if(rt)setTimeout(function(){var a=addMsg(r,r.owner,rt);r.read[r.owner]=a.id;},1100);
       }
       return ok(msgOut(m));
     },
     read:function(rid,lastId){var r=room(rid);if(r)r.read[ME]=Math.max(r.read[ME]||0,lastId);return ok();},
+    readState:function(rid){var r=room(rid);if(!r)return fail('채팅방을 찾을 수 없어요.',404);
+      return ok({other_read:r.read[r.owner===ME?r.guest:r.owner]||0});},
     leave:function(rid){var r=room(rid);if(r)r.hidden[ME]=1;return ok();}
   };
 }
@@ -1303,13 +1309,19 @@ function makeSupabaseApi(sb){
     messages:function(rid,after){return rpc('room_messages',{p_room:rid,p_after:after||0});},
     send:function(rid,text){return rpc('send_message',{p_room:rid,p_text:text});},
     read:function(rid,lastId){return rpc('mark_read',{p_room:rid,p_last:lastId});},
+    readState:function(rid){return rpc('room_read',{p_room:rid}).then(function(n){return {other_read:n||0};});},
     leave:function(rid){return rpc('leave_room',{p_room:rid});},
     // Realtime: 내 방에 새 메시지가 들어오면 바로 알려 준다 (RLS 때문에 내 방 메시지만 옴)
-    watch:function(onInsert){
+    // onRoom: 내 방의 읽음 위치가 바뀌면 (상대가 읽음) → '전송됨'을 '읽음'으로
+    watch:function(onInsert,onRoom){
       var ch=sb.channel('my-chat-messages')
         .on('postgres_changes',{event:'INSERT',schema:'public',table:'chat_messages'},function(p){onInsert(p.new||{});})
         .subscribe();
-      return function(){sb.removeChannel(ch);};
+      // 채널을 따로 둔다: read_receipts.sql 을 아직 안 돌린 프로젝트에서 이쪽이 실패해도 새 메시지 수신은 그대로
+      var ch2=onRoom?sb.channel('my-chat-rooms')
+        .on('postgres_changes',{event:'UPDATE',schema:'public',table:'chat_rooms'},function(p){onRoom(p.new||{});})
+        .subscribe():null;
+      return function(){sb.removeChannel(ch);if(ch2)sb.removeChannel(ch2);};
     }
   };
 }
@@ -1787,6 +1799,9 @@ function startWatch(){
   _unwatch=API.watch(function(m){
     if(document.getElementById('chat-scr').classList.contains('on')&&curRoomId()===m.room_id)pollChat(false);
     else refreshRooms();
+  },function(row){
+    var R=ST.rooms[row.id];if(!R)return;
+    setOtherRead(row.id,R.role==='owner'?row.guest_read:row.owner_read);
   });
 }
 function stopWatch(){if(_unwatch){_unwatch();_unwatch=null;}}
@@ -2286,7 +2301,7 @@ async function showRoom(room){
   document.getElementById('chat-av').innerHTML=p&&p.type==='lost'?ic('search'):ic('package-open');
   var scr=document.getElementById('chat-scr');
   scr.dataset.rid=room.id;
-  ST.rooms[room.id]={id:room.id,post_id:room.post_id,other:room.other,msgs:[],after:0};
+  ST.rooms[room.id]={id:room.id,post_id:room.post_id,other:room.other,role:room.role,msgs:[],after:0,otherRead:0};
   renderChat(room.id,true);
   scr.classList.add('on');
   stopChatPoll();
@@ -2304,12 +2319,26 @@ async function pollChat(first){
   list.forEach(function(m){if(!R.msgs.some(function(x){return x.id===m.id;})){R.msgs.push(m);added=true;}});
   R.msgs.sort(function(a,b){return a.id-b.id;});
   if(added||first)renderChat(rid,first);
+  refreshReadState(rid);
   if(added){
     var last=R.msgs[R.msgs.length-1];
     API.read(rid,last.id).catch(function(){});
     var lr=(ST.roomList||[]).find(function(r){return r.id===rid;});
     if(lr){lr.unread=0;lr.last=last;updateChatCnt();}
   }
+}
+
+// 상대가 어디까지 읽었는지 → 내 마지막 메시지 아래 '전송됨 / 읽음'
+async function refreshReadState(rid){
+  if(!API.readState)return;
+  var st;try{st=await API.readState(rid);}catch(e){return;}
+  setOtherRead(rid,st&&st.other_read);
+}
+function setOtherRead(rid,n){
+  var R=ST.rooms[rid];n=Number(n)||0;
+  if(!R||n<=R.otherRead)return;   // 읽음 위치는 앞으로만
+  R.otherRead=n;
+  if(curRoomId()===rid&&document.getElementById('chat-scr').classList.contains('on'))renderChat(rid,false);
 }
 
 function closeChat(){
@@ -2335,11 +2364,17 @@ function renderChat(rid,scroll){
   var R=ST.rooms[rid],msgs=R?R.msgs:[];
   var box=document.getElementById('chat-msgs');
   var atBottom=box.scrollHeight-box.scrollTop-box.clientHeight<60;
+  // 카카오톡처럼: 상대가 아직 안 읽은 내 메시지 옆에 '1'. 상대가 내 메시지 뒤에 답장했다면 그 앞은 다 읽은 것
+  var seen=R?R.otherRead||0:0;
+  msgs.forEach(function(m){if(m.from!==ST.me)seen=Math.max(seen,m.id);});
   box.innerHTML=msgs.length?msgs.map(function(m){
-    var mine=m.from===ST.me;
+    var mine=m.from===ST.me,unread=mine&&seen<m.id;
     return '<div class="msg '+(mine?'me':'them')+'">'
       +(!mine?'<div class="msg-sender">@'+esc(m.from)+'</div>':'')
-      +'<div class="bubble">'+esc(m.text)+'</div>'
+      +'<div class="bubble-row">'
+        +(unread?'<span class="msg-unread" title="상대가 아직 안 읽음">1</span>':'')
+        +'<div class="bubble">'+esc(m.text)+'</div>'
+      +'</div>'
       +'<div class="msg-time">'+msgTime(m.created_at)+'</div>'
     +'</div>';
   }).join(''):'<div class="chat-hint">@'+esc(R?R.other:'')+' 님에게 첫 메시지를 보내 보세요</div>';
