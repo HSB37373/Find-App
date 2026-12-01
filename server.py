@@ -165,7 +165,7 @@ def cf_enabled():
 
 @app.get("/")
 def index():
-    return FileResponse(BASE / "index.html")
+    return FileResponse(BASE / "index.html", headers={"Cache-Control": "no-cache"})  # 수정이 바로 반영되게(브라우저가 매번 서버에 확인)
 
 
 @app.get("/api/health")

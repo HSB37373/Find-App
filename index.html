@@ -207,7 +207,7 @@
     .map-search-inp{flex:1;padding:9px 12px;border:1px solid var(--line);border-radius:10px;font-size:14px;outline:none;background:var(--bg);min-width:0;}
     .map-search-btn{padding:9px 14px;background:var(--brand);color:var(--brand-ink);border-radius:10px;font-size:13.5px;font-weight:600;white-space:nowrap;}
     .map-gps-btn{padding:9px 11px;background:var(--chip);color:var(--ink);border-radius:10px;font-size:12.5px;font-weight:600;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;}
-    .map-addr-label{padding:0 10px 8px;font-size:12px;color:var(--ink-2);}
+    .map-addr-label{padding:4px 2px 10px;font-size:12px;color:var(--ink-3);font-variant-numeric:tabular-nums;}
     .map-hint{padding:0 10px 8px;font-size:12px;color:var(--ink-3);}
     #reg-map{height:200px;width:100%;}
     .map-detail-row{padding:10px;}
@@ -794,9 +794,11 @@
           <button class="map-gps-btn" onclick="useMyLocation()"><i data-ic="locate-fixed"></i> 내 위치</button>
         </div>
         <div class="map-hint">지도를 누르면 핀이 찍히고, 핀을 끌어서 위치를 옮길 수 있어요. (수원대 주변 약 5km)</div>
-        <div class="map-addr-label" id="map-addr-label"></div>
         <div id="reg-map"></div>
         <div class="map-detail-row">
+          <div class="fl">주소 <span style="font-size:11px;font-weight:400;color:var(--sub)">(핀을 찍거나 검색하면 자동 입력 · 고칠 수 있어요)</span></div>
+          <input class="fi" id="map-addr" type="text" maxlength="80" placeholder="지도를 눌러 핀을 찍어 주세요" autocomplete="off">
+          <div class="map-addr-label" id="map-addr-label"></div>
           <div class="rv-title" id="reg-rv-title" hidden><i data-ic="building-2"></i> 핀 위치의 거리 모습 <small>카카오 로드뷰 · 건물이 맞는지 확인해 보세요</small></div>
           <div class="rv-box" id="reg-rv" hidden></div>
           <div class="fl" id="map-detail-lbl">상세 위치 <span style="font-size:11px;font-weight:400;color:var(--sub)">(선택)</span></div>
@@ -2398,7 +2400,7 @@ function mountRoadview(box,lat,lng,label){
     }catch(e){box.innerHTML='<div class="rv-empty"><span>로드뷰를 불러오지 못했어요</span></div>';}
   });
 }
-var _regRvT=null;
+var _regRvT=null, _regInfo=null;
 function showRegRoadview(lat,lng){
   var b=document.getElementById('reg-rv'),t=document.getElementById('reg-rv-title');if(!b)return;
   b.hidden=false;if(t)t.hidden=false;
@@ -2439,7 +2441,7 @@ function openRegMap(preset){
   document.getElementById('fmap').checked=true;
   document.getElementById('map-section').style.display='block';
   document.getElementById('map-addr-inp').value='';
-  document.getElementById('map-addr-label').textContent='';
+  document.getElementById('map-addr-label').textContent='';document.getElementById('map-addr').value='';
   document.getElementById('map-detail').value=(preset&&preset.detail)||'';
   ST.mapCoords=preset?{lat:preset.lat,lng:preset.lng,addr:preset.addr}:null;
   setTimeout(function(){whenKakao(function(ok){
@@ -2456,7 +2458,7 @@ function closeRegMap(){
   document.getElementById('map-section').style.display='none';
   document.getElementById('map-detail').value='';
   ST.mapCoords=null;
-  _regMap=null;_regMarker=null;var rb=document.getElementById('reg-map');if(rb)rb.innerHTML='';
+  _regMap=null;_regMarker=null;_regInfo=null;var rb=document.getElementById('reg-map');if(rb)rb.innerHTML='';
   hideRegRoadview();
 }
 // 습득물은 핀 필수, 분실물은 선택
@@ -2533,6 +2535,12 @@ function placeRegMarker(lat,lng,addr){
   if(_regMarker){_regMarker.setPosition(pos);}
   else{
     _regMarker=new kakao.maps.Marker({position:pos,map:_regMap,draggable:true});
+    _regInfo=new kakao.maps.InfoWindow({removable:true});
+    // 핀을 누르면 그 자리 주소를 다시 찾아 말풍선과 주소칸에 넣는다
+    kakao.maps.event.addListener(_regMarker,'click',function(){
+      var ll=_regMarker.getPosition(); setPin(ll.getLat(),ll.getLng());
+      _regInfo.setContent('<div class="kpop">'+ic('map-pin')+' '+esc((ST.mapCoords&&ST.mapCoords.addr)||'주소 찾는 중…')+'</div>'); _regInfo.open(_regMap,_regMarker);
+    });
     kakao.maps.event.addListener(_regMarker,'dragend',function(){
       var ll=_regMarker.getPosition();
       if(!NEAR.contains(ll.getLat(),ll.getLng())){
@@ -2544,7 +2552,9 @@ function placeRegMarker(lat,lng,addr){
     });
   }
   ST.mapCoords={lat:lat,lng:lng,addr:addr};
-  document.getElementById('map-addr-label').innerHTML=ic('map-pin')+' '+esc(addr)+' <small style="color:var(--ink-3)">'+lat.toFixed(5)+', '+lng.toFixed(5)+'</small>';
+  var ai=document.getElementById('map-addr'); if(ai) ai.value=(addr==='선택한 위치')?'':addr; if(ai&&!ai.value) ai.placeholder='주소 찾는 중…';
+  document.getElementById('map-addr-label').textContent='핀 좌표 '+lat.toFixed(5)+', '+lng.toFixed(5);
+  if(_regInfo){ _regInfo.setContent('<div class="kpop">'+ic('map-pin')+' '+esc(addr)+'</div>'); }
   refreshFoundDesc();
   showRegRoadview(lat,lng);
 }
@@ -2759,6 +2769,7 @@ function refreshFoundDesc(){
 }
 document.getElementById('floc').addEventListener('input',refreshFoundDesc);
 document.getElementById('map-detail').addEventListener('input',refreshFoundDesc);
+document.getElementById('map-addr').addEventListener('input',function(){ if(ST.mapCoords){ST.mapCoords.addr=this.value.trim()||'선택한 위치';} refreshFoundDesc(); });
 document.getElementById('fdate').addEventListener('change',refreshFoundDesc);
 async function analyzePhoto(file){
   var seq=++_aiSeq;
