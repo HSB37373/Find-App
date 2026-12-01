@@ -25,6 +25,7 @@ server.py          FastAPI 서버: index.html · 사진 분석(CLIP) · backend 
 backend.py         DB API: 회원가입(학교 이메일 인증) · 게시판 · 1:1 채팅 · 매너 평가 · 사진 저장
 samples.json       샘플 게시물·리뷰·자동 답장 (서버가 처음 한 번 DB에 넣음, 데모 모드도 사용)
 data/              SQLite DB(findapp.db)와 올린 사진(uploads/) — 깃에 올리지 않음
+supabase/          Supabase 로 운영할 때: schema.sql(테이블·보안 규칙·함수) · seed.sql(샘플)
 index.html
 ├── <head>
 │   └── Leaflet CSS/JS (지도)
@@ -44,7 +45,9 @@ index.html
 
 **설계**: 화면은 빌드 도구 없이 `index.html` 하나에 있고, 데이터는 같은 서버(`server.py` + `backend.py`)의
 `api/…` 주소로 주고받습니다. 앱 안에서는 모든 서버 호출이 `API` 객체 하나를 거칩니다
-(`serverApi` = 실제 서버, `makeDemoApi()` = 데모 모드용 메모리 버전, 응답 모양은 같음).
+(`serverApi` = 우리 서버, `makeSupabaseApi()` = Supabase, `makeDemoApi()` = 데모 모드용 메모리 버전 — 응답 모양은 모두 같음).
+`index.html` 의 `SUPABASE_URL`·`SUPABASE_ANON` 을 넣으면 Supabase, 비워 두면 우리 서버를 씁니다.
+Supabase 버전은 테이블을 직접 읽고 쓰지 않고 `supabase/schema.sql` 의 함수(rpc)만 부르며, 같은 규칙을 DB 함수가 지킵니다.
 
 ---
 
@@ -314,7 +317,8 @@ if (p.coords) {
 | 읽음 처리 | `pollChat()` | `POST api/chat/rooms/{id}/read` |
 | 나가기 | `leaveChat()` | `POST api/chat/rooms/{id}/leave` — 상대가 새 메시지를 보내면 다시 보임 |
 
-- **새 메시지 확인**: 채팅 화면이 열려 있으면 2.5초마다(`CHAT_POLL_MS`), 그 밖에는 15초마다 채팅 목록을 다시 받아 헤더 배지(안 읽은 메시지 수)를 갱신합니다. 탭이 안 보일 때는 쉽니다.
+- **새 메시지 확인**: 우리 서버는 채팅 화면이 열려 있으면 2.5초마다(`CHAT_POLL_MS`), 그 밖에는 15초마다 채팅 목록을 다시 받아 헤더 배지(안 읽은 메시지 수)를 갱신합니다. 탭이 안 보일 때는 쉽니다.
+- Supabase 는 Realtime(`API.watch`)으로 내 방의 새 메시지를 바로 받고, 주기 확인은 놓친 메시지용으로만 합니다 (채팅 화면 10초).
 - 글쓴이 쪽 목록에는 "내 글 문의" 표시가 붙습니다.
 - 다른 사람의 방은 읽을 수도 쓸 수도 없습니다 (서버가 404).
 

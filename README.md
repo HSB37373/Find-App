@@ -1,6 +1,6 @@
 # 찾았대 🔍
 
-> 대학교 분실물 통합 플랫폼 — HTML 한 파일 + FastAPI 서버(SQLite)
+> 대학교 분실물 통합 플랫폼 — HTML 한 파일 + FastAPI 서버(SQLite) 또는 Supabase
 
 분실물/습득물 게시글을 올리고, 글쓴이와 1:1 채팅으로 연락할 수 있는 모바일 웹 앱입니다.
 
@@ -27,14 +27,15 @@
 | 파일 | 내용 |
 |---|---|
 | [FEATURES.md](./FEATURES.md) | 기능 상세 설명 및 코드 구조 |
-| [SETUP.md](./SETUP.md) | 서버 실행 · 인증 메일(SMTP) 설정 |
+| [SETUP.md](./SETUP.md) | 서버 실행 · 인증 메일(SMTP) · Supabase 로 운영하기 |
 
 ---
 
 ## 기술 스택
 
 - **프론트엔드**: Vanilla HTML / CSS / JavaScript (단일 파일)
-- **백엔드**: FastAPI (`server.py`, `backend.py`) + SQLite, 사진 분류는 CLIP
+- **백엔드**: FastAPI (`server.py`, `backend.py`) + SQLite, 또는 Supabase (`supabase/schema.sql`) — `index.html` 의 `SUPABASE_URL` 로 선택
+- **사진 분류**: CLIP (`server.py`)
 - **지도**: [Leaflet.js](https://leafletjs.com) + [OpenStreetMap](https://www.openstreetmap.org) + [Nominatim](https://nominatim.org) 주소 검색
 
 ## 빠른 시작
@@ -46,3 +47,4 @@ uvicorn server:app --host 0.0.0.0 --port 6000
 
 - 로그인 없이 둘러보기: 주소 끝에 `?demo=1`
 - 학교 이메일 인증 메일을 실제로 보내려면 [SETUP.md](./SETUP.md)의 SMTP 설정이 필요합니다.
+- Supabase 로 운영하려면 [SETUP.md 6장](./SETUP.md#6-supabase-로-운영하기)을 따르세요.

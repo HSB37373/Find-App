@@ -1,7 +1,13 @@
 # 서버 실행 · 설정 가이드
 
-찾았대는 `server.py`(FastAPI) 하나로 화면, 사진 분석, DB API를 모두 제공합니다.
-DB는 SQLite 파일이라 따로 설치할 것이 없습니다.
+찾았대는 데이터를 두 가지 방식 중 하나로 저장할 수 있습니다. 앱 기능과 규칙은 같습니다.
+
+| 방식 | 데이터 | 고르는 법 |
+|---|---|---|
+| **우리 서버** (기본) | `server.py` + SQLite 파일 (`data/`) | `index.html` 의 `SUPABASE_URL` 을 비워 둠 |
+| **Supabase** | Supabase 클라우드 (PostgreSQL · Auth · Realtime · Storage) | `SUPABASE_URL`·`SUPABASE_ANON` 을 넣음 → [6장](#6-supabase-로-운영하기) |
+
+어느 방식이든 사진 AI 자동완성(`api/analyze`)은 `server.py` 가 떠 있어야 동작합니다 (없으면 자동완성만 건너뜀).
 
 ## 목차
 
@@ -10,6 +16,7 @@ DB는 SQLite 파일이라 따로 설치할 것이 없습니다.
 3. [학교 이메일 인증 메일(SMTP) 설정](#3-학교-이메일-인증-메일smtp-설정)
 4. [실습 서버에 띄우기](#4-실습-서버에-띄우기)
 5. [문제 해결](#5-문제-해결)
+6. [Supabase 로 운영하기](#6-supabase-로-운영하기)
 
 ---
 
@@ -125,3 +132,72 @@ nohup uvicorn server:app --host 0.0.0.0 --port 6000 > ~/work/logs/findapp.log 2>
 ### 사진이 안 올라가요
 
 서버는 8MB 이하의 이미지(JPEG·PNG·WebP 등)만 받습니다. 서버 로그의 오류 메시지를 확인하세요.
+
+---
+
+## 6. Supabase 로 운영하기
+
+앱은 Supabase 테이블을 직접 건드리지 않고 `supabase/schema.sql` 의 함수(rpc)만 부릅니다.
+함수 안에서 로그인한 사람을 확인하므로 남의 글 수정·남의 채팅 읽기 등은 DB 가 막습니다 (우리 서버와 같은 규칙).
+채팅 새 메시지는 Supabase Realtime 으로 바로 받습니다.
+
+### (1) 프로젝트 만들기
+
+supabase.com → **New project** → Region: **Northeast Asia (Seoul)**.
+이전 `main` 브랜치 방식의 테이블(`users`, `posts` …)이 있는 프로젝트라면 새 프로젝트를 쓰세요 (schema.sql 이 멈추고 알려 줍니다).
+
+### (2) SQL 실행
+
+**SQL Editor** 에서 차례로 실행합니다.
+1. [`supabase/schema.sql`](supabase/schema.sql) 전체 — 테이블·보안 규칙·함수·Realtime·사진 버킷(`post-images`)
+2. [`supabase/seed.sql`](supabase/seed.sql) — 샘플 게시물 7개·매너 평가 10개·자동 답장 (한 번만)
+
+### (3) 이메일 인증 켜기
+
+**Authentication** → **Sign In / Providers** → **Email**
+- **Confirm email**: ON
+- **Email OTP Length**: **6** (앱이 6자리 코드를 받음)
+
+**Authentication** → **Emails** → **Templates** → **Confirm signup** 을 아래로 바꿉니다 (기본 템플릿은 링크만 보내서 코드가 안 나옴).
+
+- Subject: `[찾았대] 학교 이메일 인증 코드`
+- Body:
+
+```html
+<h2>찾았대 학교 이메일 인증</h2>
+<p>아래 인증 코드를 찾았대 앱에 입력해 주세요.</p>
+<p style="font-size:28px;font-weight:bold;letter-spacing:6px">{{ .Token }}</p>
+<p>본인이 가입하지 않았다면 이 메일은 무시하세요.</p>
+```
+
+### (4) 메일 발송 서버(SMTP) — 필수
+
+Supabase 기본 메일 서버는 **프로젝트 팀원 이메일로만, 시간당 2통**만 보냅니다. 학생들 학교 메일로 보내려면
+**Authentication** → **Emails** → **SMTP Settings** 에서 직접 연결합니다 (3장의 Gmail 앱 비밀번호와 같은 값:
+Host `smtp.gmail.com`, Port `587`, Username·Sender = 발송용 Gmail, Password = 앱 비밀번호).
+이어서 **Authentication** → **Rate Limits** 에서 시간당 이메일 수와 가입·로그인 횟수를 시연 인원에 맞게 늘립니다
+(같은 학교 와이파이에서 한꺼번에 가입하면 IP 하나로 보입니다).
+
+### (5) 앱에 연결
+
+**Project Settings** → **API** 의 Project URL 과 anon public 키를 `index.html` 에 넣습니다.
+
+```javascript
+var SUPABASE_URL  = 'https://abcdefghijkl.supabase.co';
+var SUPABASE_ANON = 'eyJhbGciOi...';
+```
+
+anon 키는 공개돼도 되는 키입니다 (권한은 schema.sql 의 규칙이 정함). **service_role 키는 절대 넣지 마세요.**
+
+### (6) 확인
+
+- **Database** → **Publications** → `supabase_realtime` 에 `chat_messages` 가 있는지 (schema.sql 이 넣음)
+- **Storage** 에 `post-images` 버킷(Public)이 있는지
+- 학교 이메일로 가입 → 메일의 6자리 코드 입력 → 학번으로 로그인 → 다른 브라우저에서 다른 계정으로 채팅
+
+### 알아 둘 점
+
+- Supabase 무료 플랜은 오래 사용하지 않으면 프로젝트가 일시 정지됩니다. 시연 전에 대시보드에서 켜져 있는지 확인하세요.
+- 사진은 Storage 의 `post-images/<사용자 id>/` 폴더에 올라가고, 본인 폴더에만 올리고 지울 수 있습니다.
+- 학교 이메일 도메인을 바꾸려면 `schema.sql` 의 `check_school_signup()` 과 `index.html` 의 `SCHOOL_EMAIL_DOMAIN` 을 함께 바꾸세요.
+- `samples.json` 을 바꾸면 `seed.sql` 도 다시 만들어야 합니다.

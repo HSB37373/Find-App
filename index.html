@@ -1032,6 +1032,11 @@ var SCHOOL_EMAIL_DOMAIN = 'suwon.ac.kr';   // backend.py 의 SCHOOL_EMAIL_DOMAIN
 var SID_RE = /^[0-9]{6,12}$/;               // 학번: 숫자 6~12자리
 var NICK_RE = /^[0-9A-Za-z가-힣_]{2,12}$/;  // 닉네임: 한글·영문·숫자 2~12자
 var DEMO = /[?&]demo=1\b/.test(location.search);
+// Supabase 로 운영하려면 아래 두 값을 넣는다 (SETUP.md 'Supabase 로 운영하기'). 비워 두면 우리 서버(server.py)를 쓴다.
+var SUPABASE_URL  = 'https://xsrozvornctcahjtylew.supabase.co';   // Project Settings › API › Project URL (비우면 우리 서버 사용)
+var SUPABASE_ANON = 'sb_publishable_ap2rCaNT4iWVCOAfwPRGCw_ZvQHn-p1';   // publishable(anon) 키 — 공개해도 되는 키. secret/service_role 키는 절대 넣지 말 것
+var SUPABASE_JS   = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js';
+var USE_SUPABASE  = !DEMO && !!(SUPABASE_URL && SUPABASE_ANON);
 var TOKEN_KEY = 'findapp_token';
 function getToken(){try{return localStorage.getItem(TOKEN_KEY);}catch(e){return null;}}
 function setToken(t){try{if(t)localStorage.setItem(TOKEN_KEY,t);else localStorage.removeItem(TOKEN_KEY);}catch(e){}}
@@ -1054,6 +1059,12 @@ async function req(method,path,body){
   return data;
 }
 var serverApi={
+  // 저장된 로그인 토큰으로 입장 (없거나 만료면 null)
+  restore:async function(){
+    if(!getToken())return null;
+    try{return await req('GET','api/auth/me');}
+    catch(e){if(e.status===401){setToken(null);return null;}throw e;}
+  },
   signup:function(b){return req('POST','api/auth/signup',b);},
   verify:function(b){return req('POST','api/auth/verify',b);},
   resend:function(email){return req('POST','api/auth/resend',{email:email});},
@@ -1211,7 +1222,137 @@ function makeDemoApi(S){
     leave:function(rid){var r=room(rid);if(r)r.hidden[ME]=1;return ok();}
   };
 }
-var API = DEMO ? null : serverApi;   // 데모는 샘플을 불러온 뒤 makeDemoApi 로 채운다 (맨 아래 초기화)
+// ── Supabase 로 운영할 때 (SUPABASE_URL·SUPABASE_ANON 을 넣으면 사용) ──
+// 앱은 테이블을 직접 건드리지 않고 supabase/schema.sql 의 함수(rpc)만 부른다. 응답 모양은 serverApi 와 같다.
+function makeSupabaseApi(sb){
+  var BUCKET='post-images';
+  // DB 함수 오류: errcode PTxxx(+한국어 메시지)는 그대로, 42501(권한 없음)은 로그인이 풀린 것
+  function dbErr(e){
+    var m=/^PT(\d{3})$/.exec((e&&e.code)||''),msg=(e&&e.message)||'';
+    if(e&&e.code==='42501'||m&&m[1]==='401'){onAuthLost();return {status:401,msg:'로그인이 필요해요'};}
+    if(m)return {status:parseInt(m[1],10),msg:msg};
+    if(/fetch|network/i.test(msg))return {status:0,msg:'서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.'};
+    return {status:400,msg:'요청을 처리하지 못했어요. ('+msg+')'};
+  }
+  // Supabase Auth 오류 → 사용자에게 보여 줄 문장
+  function authFail(e,field){
+    var c=(e&&e.code)||'',m=(e&&e.message)||'',s=m.match(/(\d+) seconds?/);
+    var msg=c==='over_email_send_rate_limit'||s?(s?s[1]+'초 뒤에 다시 시도해 주세요.':'인증 메일을 너무 자주 보냈어요. 잠시 후 다시 시도해 주세요.')
+      :e&&e.status===429?'요청이 너무 많아요. 잠시 후 다시 시도해 주세요.'
+      :c==='weak_password'?'비밀번호가 너무 쉬워요. 더 길거나 복잡하게 정해 주세요.'
+      :c==='otp_expired'?'인증 코드가 틀렸거나 만료되었어요.'
+      :/fetch|network/i.test(m)?'서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.'
+      :'요청을 처리하지 못했어요. ('+(m||'알 수 없는 오류')+')';
+    return {status:(e&&e.status)||400,msg:msg,field:field};
+  }
+  async function rpc(fn,args){
+    var r;
+    try{r=await sb.rpc(fn,args||{});}catch(e){throw dbErr({message:String(e)});}
+    if(r.error)throw dbErr(r.error);
+    return r.data;
+  }
+  async function myProfile(){
+    var p=await rpc('my_profile');
+    if(!p){await sb.auth.signOut();throw {status:401,msg:'가입 정보를 찾지 못했어요. 다시 가입해 주세요.'};}
+    return p;
+  }
+  // 사진: data:image/… 이면 Storage 의 <내 id>/ 폴더에 올리고 공개 주소를 돌려준다
+  async function uploadImg(img){
+    if(!img||!/^data:image\//.test(img))return img||null;
+    var u=(await sb.auth.getSession()).data.session;
+    if(!u)throw {status:401,msg:'로그인이 필요해요'};
+    var blob=await (await fetch(img)).blob();
+    var path=u.user.id+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.jpg';
+    var r=await sb.storage.from(BUCKET).upload(path,blob,{contentType:blob.type||'image/jpeg',upsert:false});
+    if(r.error)throw {status:400,msg:'사진을 올리지 못했어요. ('+r.error.message+')'};
+    return sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+  }
+  function removeImg(url){
+    var k='/storage/v1/object/public/'+BUCKET+'/',i=(url||'').indexOf(k);
+    if(i>-1)sb.storage.from(BUCKET).remove([decodeURIComponent(url.slice(i+k.length))]).catch(function(){});
+  }
+  return {
+    restore:async function(){
+      var s=(await sb.auth.getSession()).data.session;
+      return s?await myProfile():null;
+    },
+    signup:async function(b){
+      var c=await rpc('signup_check',{sid:b.student_id,nick:b.nickname,mail:b.email});
+      var taken=['sid','email','nick'].filter(function(k){return c[k];});
+      if(taken.length)throw {status:409,msg:'이미 가입된 정보가 있어요.',fields:taken};
+      var r=await sb.auth.signUp({email:b.email,password:b.password,
+                                  options:{data:{student_id:b.student_id,nickname:b.nickname}}});
+      if(r.error)throw authFail(r.error,'pw');
+      // 이미 인증까지 마친 이메일이면 Supabase 는 오류 대신 빈 identities 를 돌려줌
+      if(r.data.user&&r.data.user.identities&&r.data.user.identities.length===0)
+        throw {status:409,msg:'이미 가입된 이메일입니다.',fields:['email']};
+      return {email:b.email};
+    },
+    verify:async function(b){
+      var r=await sb.auth.verifyOtp({email:b.email,token:b.code,type:'email'});
+      if(r.error){
+        // 인증 순간 프로필을 만드는데, 그사이 같은 학번·닉네임이 가입했으면 DB 가 거절함
+        if(r.error.status>=500)throw {status:409,fields:[],msg:'그사이 다른 사람이 같은 학번이나 닉네임으로 가입했어요. 가입 정보를 다시 입력해 주세요.'};
+        throw authFail(r.error,'code');
+      }
+      return {token:null,user:await myProfile()};
+    },
+    resend:async function(email){
+      var r=await sb.auth.resend({type:'signup',email:email});
+      if(r.error)throw authFail(r.error,'code');
+      return {email:email};
+    },
+    login:async function(b){
+      var bad={status:401,msg:'학번 또는 비밀번호가 올바르지 않습니다.'};
+      var email=await rpc('login_email',{sid:b.student_id});
+      if(!email)throw bad;
+      var r=await sb.auth.signInWithPassword({email:email,password:b.password});
+      if(r.error)throw r.error.code==='invalid_credentials'?bad:authFail(r.error);
+      return {token:null,user:await myProfile()};
+    },
+    me:myProfile,
+    logout:function(){return sb.auth.signOut();},
+    posts:function(){return rpc('list_posts',{p_univ:SCHOOL});},
+    createPost:async function(b){
+      var img=await uploadImg(b.img);
+      try{return await rpc('create_post',{p:Object.assign({},b,{img:img})});}
+      catch(e){if(img!==b.img)removeImg(img);throw e;}
+    },
+    updatePost:async function(id,b){
+      var img=await uploadImg(b.img),r;
+      try{r=await rpc('update_post',{p_id:id,p:Object.assign({},b,{img:img})});}
+      catch(e){if(img!==b.img)removeImg(img);throw e;}
+      if(r.old_img&&r.old_img!==r.post.img)removeImg(r.old_img);
+      return r.post;
+    },
+    deletePost:async function(id){var r=await rpc('delete_post',{p_id:id});removeImg(r.img);return {ok:true};},
+    setStatus:function(id,status,helper){return rpc('set_post_status',{p_id:id,p_status:status,p_helper:helper||null});},
+    like:function(id){return rpc('toggle_like',{p_id:id}).then(function(l){return {likes:l};});},
+    view:function(id){return rpc('add_view',{p_id:id}).then(function(v){return {views:v};});},
+    partners:function(id){return rpc('post_partners',{p_id:id});},
+    reviews:function(){return rpc('list_reviews');},
+    createReview:function(b){
+      return rpc('create_review',{p_post:b.post_id,p_to:b.to_user,p_good:b.good_tags||[],p_bad:b.bad_tags||[],p_comment:b.comment});
+    },
+    userExists:function(nick){return rpc('user_exists',{p_nick:nick});},
+    openRoom:function(pid){return rpc('open_room',{p_post:pid});},
+    rooms:function(){return rpc('list_rooms');},
+    messages:function(rid,after){return rpc('room_messages',{p_room:rid,p_after:after||0});},
+    send:function(rid,text){return rpc('send_message',{p_room:rid,p_text:text});},
+    read:function(rid,lastId){return rpc('mark_read',{p_room:rid,p_last:lastId});},
+    leave:function(rid){return rpc('leave_room',{p_room:rid});},
+    // Realtime: 내 방에 새 메시지가 들어오면 바로 알려 준다 (RLS 때문에 내 방 메시지만 옴)
+    watch:function(onInsert){
+      var ch=sb.channel('my-chat-messages')
+        .on('postgres_changes',{event:'INSERT',schema:'public',table:'chat_messages'},function(p){onInsert(p.new||{});})
+        .subscribe();
+      return function(){sb.removeChannel(ch);};
+    }
+  };
+}
+
+// 데모는 샘플을, Supabase 는 supabase-js 를 불러온 뒤 맨 아래 초기화에서 채운다
+var API = (DEMO||USE_SUPABASE) ? null : serverApi;
 
 // ── 로그인 · 회원가입 (학번 로그인 + 학교 이메일 인증 코드 → backend.py) ──
 var _pendingEmail='';   // 인증 코드를 보낸 이메일
@@ -1239,7 +1380,7 @@ var FIELD_ERR={sid:'su-id-err',email:'su-em-err',nick:'su-nm-err',pw:'su-pw-err'
 var TAKEN_MSG={sid:'이미 가입된 학번입니다. 로그인해 주세요.',email:'이미 가입된 이메일입니다.',nick:'이미 사용 중인 닉네임입니다.'};
 function showSignupErr(e){
   if(e.fields&&e.fields.length){e.fields.forEach(function(f){if(FIELD_ERR[f])authErr(FIELD_ERR[f],TAKEN_MSG[f]);});return;}
-  authErr(FIELD_ERR[e.field]||'su-pw-err',e.msg);
+  authErr(FIELD_ERR[e.field]||'su-pw-err',e.msg||'요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.');
 }
 
 async function doLogin(){
@@ -1334,9 +1475,9 @@ async function afterAuth(nickname){
 }
 
 async function doLogout(){
-  if(!DEMO&&getToken()){try{await API.logout();}catch(e){}}
+  if(!DEMO){try{await API.logout();}catch(e){}}
   setToken(null);
-  stopChatPoll();stopRoomPoll();
+  stopChatPoll();stopRoomPoll();stopWatch();
   ST.me=''; ST.posts=[]; ST.rooms={}; ST.roomList=[]; ST.univ='';
   _viewedPosts.clear();
   ['chat-scr','chatlist-scr','profile-scr','det-ov','menu-ov'].forEach(function(id){document.getElementById(id).classList.remove('on');});
@@ -1487,6 +1628,7 @@ async function initData(){
   }catch(e){if(e.status!==401)toast(e.msg||'데이터를 불러올 수 없습니다');return;}
   await refreshRooms();
   startRoomPoll();
+  startWatch();
 }
 // ── 매너온도 ──
 // 처음 36.5°C, 받은 평가(reviews)로만 계산. 좋은 항목 +0.1, 아쉬운 항목 −0.3, 물건을 찾아줬고 아쉬운 점이 없으면 +0.5
@@ -1658,6 +1800,16 @@ async function refreshRooms(){
   updateChatCnt();
   if(document.getElementById('chatlist-scr').classList.contains('on'))renderChatList();
 }
+// Supabase Realtime 이 있으면 새 메시지를 바로 받는다 (없으면 아래 주기 확인만)
+var _unwatch=null;
+function startWatch(){
+  if(_unwatch||!API.watch)return;
+  _unwatch=API.watch(function(m){
+    if(document.getElementById('chat-scr').classList.contains('on')&&curRoomId()===m.room_id)pollChat(false);
+    else refreshRooms();
+  });
+}
+function stopWatch(){if(_unwatch){_unwatch();_unwatch=null;}}
 function startRoomPoll(){stopRoomPoll();_roomPoll=setInterval(function(){if(ST.me&&!document.hidden)refreshRooms();},15000);}
 function stopRoomPoll(){if(_roomPoll){clearInterval(_roomPoll);_roomPoll=null;}}
 // 이 게시물에 내가 문의한 방이 있는지
@@ -2133,7 +2285,7 @@ function openEditPost(id){
 
 // ── 채팅: 게시물마다 '글쓴이 ↔ 문의한 사람' 1:1 방 ──
 // 새 메시지는 채팅 화면이 열려 있을 때 2.5초마다 서버에 물어본다
-var CHAT_POLL_MS=2500;
+var CHAT_POLL_MS=2500;   // Realtime 이 있으면(Supabase) 놓친 메시지 확인용으로 10초
 function stopChatPoll(){if(_chatPoll){clearInterval(_chatPoll);_chatPoll=null;}}
 function curRoomId(){return parseInt(document.getElementById('chat-scr').dataset.rid)||0;}
 function msgTime(iso){
@@ -2170,7 +2322,7 @@ async function showRoom(room){
   scr.classList.add('on');
   stopChatPoll();
   await pollChat(true);
-  _chatPoll=setInterval(function(){if(!document.hidden)pollChat(false);},CHAT_POLL_MS);
+  _chatPoll=setInterval(function(){if(!document.hidden)pollChat(false);},API.watch?10000:CHAT_POLL_MS);
 }
 // 열린 방의 새 메시지를 받아 붙이고 읽음 처리
 async function pollChat(first){
@@ -2603,6 +2755,14 @@ function toast(msg){
   setTimeout(function(){el.classList.remove('show');},2600);
 }
 
+function loadScript(src){
+  return new Promise(function(ok,fail){
+    var s=document.createElement('script');s.src=src;s.onload=ok;
+    s.onerror=function(){fail({msg:'Supabase 라이브러리를 불러오지 못했어요'});};
+    document.head.appendChild(s);
+  });
+}
+
 // ── 초기화 ──
 (async function(){
   document.getElementById('su-dom').textContent='@'+SCHOOL_EMAIL_DOMAIN;
@@ -2617,12 +2777,17 @@ function toast(msg){
     afterAuth('데모사용자');
     return;
   }
-  if(!getToken())return;
   // 저장된 로그인으로 바로 입장 (확인하는 동안 로그인 화면은 숨김)
   var scr=document.getElementById('auth-scr');
   scr.style.visibility='hidden';
-  try{var u=await API.me();await afterAuth(u.nickname);}
-  catch(e){if(e.status===401)setToken(null);else toast(e.msg);}
+  try{
+    if(USE_SUPABASE){
+      await loadScript(SUPABASE_JS);
+      API=makeSupabaseApi(supabase.createClient(SUPABASE_URL,SUPABASE_ANON));
+    }
+    var u=await API.restore();
+    if(u)await afterAuth(u.nickname);
+  }catch(e){console.error(e);toast(e.msg||'서버에 연결하지 못했어요');}
   scr.style.visibility='';
 })();
 </script>
