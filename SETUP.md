@@ -1,182 +1,203 @@
-# Supabase 연동 설정 가이드
+# 서버 실행 · 설정 가이드
+
+찾았대는 데이터를 두 가지 방식 중 하나로 저장할 수 있습니다. 앱 기능과 규칙은 같습니다.
+
+| 방식 | 데이터 | 고르는 법 |
+|---|---|---|
+| **우리 서버** (기본) | `server.py` + SQLite 파일 (`data/`) | `index.html` 의 `SUPABASE_URL` 을 비워 둠 |
+| **Supabase** | Supabase 클라우드 (PostgreSQL · Auth · Realtime · Storage) | `SUPABASE_URL`·`SUPABASE_ANON` 을 넣음 → [6장](#6-supabase-로-운영하기) |
+
+어느 방식이든 사진 AI 자동완성(`api/analyze`)은 `server.py` 가 떠 있어야 동작합니다 (없으면 자동완성만 건너뜀).
 
 ## 목차
 
-1. [Supabase 프로젝트 생성](#1-supabase-프로젝트-생성)
-2. [데이터베이스 테이블 생성](#2-데이터베이스-테이블-생성)
-3. [Realtime 활성화](#3-realtime-활성화)
-4. [API 키 입력](#4-api-키-입력)
-5. [배포 방법](#5-배포-방법)
-6. [문제 해결](#6-문제-해결)
+1. [실행](#1-실행)
+2. [데이터가 저장되는 곳](#2-데이터가-저장되는-곳)
+3. [학교 이메일 인증 메일(SMTP) 설정](#3-학교-이메일-인증-메일smtp-설정)
+4. [실습 서버에 띄우기](#4-실습-서버에-띄우기)
+5. [문제 해결](#5-문제-해결)
+6. [Supabase 로 운영하기](#6-supabase-로-운영하기)
 
 ---
 
-## 1. Supabase 프로젝트 생성
+## 1. 실행
 
-1. [https://supabase.com](https://supabase.com) 접속 후 **Start your project** 클릭
-2. GitHub 계정으로 로그인
-3. **New project** 클릭
-4. 설정 입력:
-   - **Name**: `find-app` (원하는 이름)
-   - **Database Password**: 안전한 비밀번호 입력 (저장해두세요)
-   - **Region**: `Northeast Asia (Seoul)` 선택 (한국 기준)
-5. **Create new project** 클릭 → 약 1~2분 대기
-
----
-
-## 2. 데이터베이스 테이블 생성
-
-Supabase 대시보드 왼쪽 메뉴에서 **SQL Editor** 클릭 후, 아래 SQL을 전체 복사해서 붙여넣고 **Run** 클릭합니다.
-
-```sql
--- 유저 테이블
-create table users (
-  id         bigint generated always as identity primary key,
-  student_id text unique not null,
-  nickname   text unique not null,
-  password   text not null,
-  created_at timestamptz default now()
-);
-
--- 게시물 테이블
-create table posts (
-  id         bigint generated always as identity primary key,
-  type       text not null,
-  title      text not null,
-  category   text not null,
-  location   text not null,
-  date       text not null,
-  author     text not null,
-  desc       text,
-  status     text default 'active',
-  likes      text[] default '{}',
-  views      integer default 0,
-  img        text,
-  coords     jsonb,
-  univ       text not null,
-  created_at timestamptz default now()
-);
-
--- 채팅 메시지 테이블
-create table chat_messages (
-  id         bigint generated always as identity primary key,
-  post_id    bigint not null,
-  from_user  text not null,
-  msg_text   text not null,
-  msg_time   text not null,
-  created_at timestamptz default now()
-);
-
--- RLS(행 수준 보안) 비활성화 — 개발용 설정
-alter table users         disable row level security;
-alter table posts         disable row level security;
-alter table chat_messages disable row level security;
+```bash
+pip install -r requirements.txt
+uvicorn server:app --host 0.0.0.0 --port 6000
 ```
 
-> **참고**: RLS를 비활성화하면 누구나 API 키로 데이터에 접근할 수 있습니다.
-> 실제 서비스 배포 시에는 Row Level Security 정책을 설정하세요.
+처음 실행하면 `data/findapp.db` 가 만들어지고 샘플 게시물 7개·매너 평가 10개(`samples.json`)가 한 번 들어갑니다.
+샘플을 지워도 다시 생기지 않습니다.
 
-실행 후 **Table Editor**에서 `users`, `posts`, `chat_messages` 테이블이 생성됐는지 확인합니다.
-
----
-
-## 3. Realtime 활성화
-
-채팅 실시간 수신을 위해 `chat_messages` 테이블의 Realtime을 활성화합니다.
-
-1. 대시보드 왼쪽 메뉴 → **Database** → **Replication** 클릭
-2. **Source** 탭에서 `chat_messages` 행의 토글을 **ON**으로 변경
-
-> 이 설정이 없으면 채팅 메시지를 보내도 상대방 화면에 자동으로 표시되지 않습니다.
-> (새로고침 시에는 정상 표시됩니다.)
+- 로그인 없이 둘러보기: 주소 끝에 `?demo=1` (브라우저 메모리에서만 동작, 새로고침하면 초기화)
 
 ---
 
-## 4. API 키 입력
+## 2. 데이터가 저장되는 곳
 
-1. 대시보드 왼쪽 메뉴 → **Project Settings** → **API** 클릭
-2. 아래 두 값을 복사합니다:
-   - **Project URL**: `https://xxxxxxxxxxxx.supabase.co` 형태
-   - **anon public** 키: `eyJhb...` 로 시작하는 긴 문자열
+| 경로 | 내용 |
+|---|---|
+| `data/findapp.db` | 회원, 게시물, 채팅, 매너 평가 (SQLite) |
+| `data/uploads/` | 게시물 사진 (JPEG) |
 
-3. `index.html`을 텍스트 편집기로 열고 상단 두 줄을 수정합니다:
+- `data/` 는 깃에 올리지 않습니다 (`.gitignore`). 회원 정보가 들어 있으니 다른 곳에 공유하지 마세요.
+- 처음부터 다시 시작하려면 서버를 끄고 `data/` 폴더를 지운 뒤 다시 켭니다.
+- 백업은 서버를 끈 상태에서 `data/` 폴더를 통째로 복사하면 됩니다.
+- 다른 위치를 쓰려면 환경변수 `FINDAPP_DATA=/경로` 를 주고 실행합니다.
+
+---
+
+## 3. 학교 이메일 인증 메일(SMTP) 설정
+
+회원가입은 학교 이메일(@suwon.ac.kr)로 받은 6자리 코드를 입력해야 끝납니다.
+메일을 보내려면 서버를 띄우는 셸에 SMTP 정보를 환경변수로 넣습니다. **비밀번호를 코드나 깃허브에 넣지 마세요.**
+
+### Gmail 로 보내는 예
+
+1. 발송용 Gmail 계정 → Google 계정 관리 → **보안** → **2단계 인증** 켜기
+2. 같은 화면의 **앱 비밀번호**에서 새 앱 비밀번호(16자리)를 만듭니다
+3. 서버를 띄우기 전에:
+
+```bash
+export SMTP_HOST=smtp.gmail.com
+export SMTP_PORT=587
+export SMTP_USER=보내는주소@gmail.com
+export SMTP_PASS=앱비밀번호16자리
+uvicorn server:app --host 0.0.0.0 --port 6000
+```
+
+매번 입력하기 번거로우면 `~/work/AI 챌린지/.env.smtp` 같은 파일에 위 `export` 줄을 적어 두고
+`source .env.smtp` 후 실행합니다. `.env` 로 시작하는 파일은 `.gitignore` 에 들어 있어 깃에 올라가지 않습니다.
+
+### SMTP 를 설정하지 않으면
+
+메일 대신 **서버 로그**에 코드가 찍힙니다:
+
+```bash
+grep 인증코드 ~/work/logs/findapp.log | tail -3
+```
+
+팀원끼리 시험할 때만 `DEV_SHOW_CODE=1` 을 주고 서버를 띄우면 인증 화면에 코드가 같이 보입니다.
+이 상태에서는 누구나 남의 학교 이메일로 가입할 수 있으므로 **공개 시연 때는 쓰지 마세요.**
+
+### 제한
+
+| 항목 | 값 |
+|---|---|
+| 인증 코드 유효 시간 | 10분 |
+| 같은 이메일로 코드 다시 받기 | 60초에 한 번 |
+| 코드 틀릴 수 있는 횟수 | 5번 (넘으면 코드를 다시 받아야 함) |
+| 로그인 시도 | 같은 학번 10분에 10번, 같은 IP 5분에 30번 |
+| 로그인 유지 | 30일 |
+
+Gmail 자체에도 하루 발송량 제한이 있습니다.
+
+---
+
+## 4. 실습 서버에 띄우기
+
+`~/work/실습서버사용방법.txt` 기준입니다.
+
+```bash
+cd ~/work/"AI 챌린지"
+mkdir -p ~/work/logs
+nohup uvicorn server:app --host 0.0.0.0 --port 6000 > ~/work/logs/findapp.log 2>&1 &
+```
+
+- 공개 주소: `https://ahnbi4.suwon.ac.kr:5400/<아이디>/` (데모: 끝에 `?demo=1`)
+- 끄기: `pkill -f "uvicorn server:app"`
+- 실습 서버는 최대 3일, 또는 3시간 동안 활동이 없으면 꺼집니다. 발표·시연 전에 서버와 앱을 다시 켜세요.
+  `data/` 는 `~/work` 안에 있어서 서버가 꺼져도 남습니다.
+- 앱의 모든 주소는 상대경로(`api/…`, `uploads/…`)라서 `/<아이디>/` 아래에서도 그대로 동작합니다.
+
+---
+
+## 5. 문제 해결
+
+### 인증 메일이 안 와요
+
+- 서버 로그에 `인증 메일 발송 실패` 가 있는지 보세요. SMTP 주소·포트·앱 비밀번호를 확인합니다.
+- `[인증코드] … (SMTP 미설정…)` 줄이 있으면 SMTP 환경변수가 서버에 전달되지 않은 것입니다. `export` 한 같은 셸에서 서버를 띄웠는지 확인하세요.
+- 학교 메일의 스팸함도 확인하세요.
+
+### "로그인이 풀렸어요" 가 떠요
+
+로그인 토큰이 만료(30일)됐거나 DB(`data/`)를 지운 경우입니다. 다시 로그인하면 됩니다.
+
+### 채팅 메시지가 늦게 와요
+
+채팅 화면이 열려 있을 때 2.5초마다, 그 밖에는 15초마다 새 메시지를 확인합니다 (`index.html` 의 `CHAT_POLL_MS`, `startRoomPoll`).
+
+### 사진이 안 올라가요
+
+서버는 8MB 이하의 이미지(JPEG·PNG·WebP 등)만 받습니다. 서버 로그의 오류 메시지를 확인하세요.
+
+---
+
+## 6. Supabase 로 운영하기
+
+앱은 Supabase 테이블을 직접 건드리지 않고 `supabase/schema.sql` 의 함수(rpc)만 부릅니다.
+함수 안에서 로그인한 사람을 확인하므로 남의 글 수정·남의 채팅 읽기 등은 DB 가 막습니다 (우리 서버와 같은 규칙).
+채팅 새 메시지는 Supabase Realtime 으로 바로 받습니다.
+
+### (1) 프로젝트 만들기
+
+supabase.com → **New project** → Region: **Northeast Asia (Seoul)**.
+이전 `main` 브랜치 방식의 테이블(`users`, `posts` …)이 있는 프로젝트라면 새 프로젝트를 쓰세요 (schema.sql 이 멈추고 알려 줍니다).
+
+### (2) SQL 실행
+
+**SQL Editor** 에서 차례로 실행합니다.
+1. [`supabase/schema.sql`](supabase/schema.sql) 전체 — 테이블·보안 규칙·함수·Realtime·사진 버킷(`post-images`)
+2. [`supabase/seed.sql`](supabase/seed.sql) — 샘플 게시물 7개·매너 평가 10개·자동 답장 (한 번만)
+
+### (3) 이메일 인증 켜기
+
+**Authentication** → **Sign In / Providers** → **Email**
+- **Confirm email**: ON
+- **Email OTP Length**: **6** (앱이 6자리 코드를 받음)
+
+**Authentication** → **Emails** → **Templates** → **Confirm signup** 을 아래로 바꿉니다 (기본 템플릿은 링크만 보내서 코드가 안 나옴).
+
+- Subject: `[찾았대] 학교 이메일 인증 코드`
+- Body:
+
+```html
+<h2>찾았대 학교 이메일 인증</h2>
+<p>아래 인증 코드를 찾았대 앱에 입력해 주세요.</p>
+<p style="font-size:28px;font-weight:bold;letter-spacing:6px">{{ .Token }}</p>
+<p>본인이 가입하지 않았다면 이 메일은 무시하세요.</p>
+```
+
+### (4) 메일 발송 서버(SMTP) — 필수
+
+Supabase 기본 메일 서버는 **프로젝트 팀원 이메일로만, 시간당 2통**만 보냅니다. 학생들 학교 메일로 보내려면
+**Authentication** → **Emails** → **SMTP Settings** 에서 직접 연결합니다 (3장의 Gmail 앱 비밀번호와 같은 값:
+Host `smtp.gmail.com`, Port `587`, Username·Sender = 발송용 Gmail, Password = 앱 비밀번호).
+이어서 **Authentication** → **Rate Limits** 에서 시간당 이메일 수와 가입·로그인 횟수를 시연 인원에 맞게 늘립니다
+(같은 학교 와이파이에서 한꺼번에 가입하면 IP 하나로 보입니다).
+
+### (5) 앱에 연결
+
+**Project Settings** → **API** 의 Project URL 과 anon public 키를 `index.html` 에 넣습니다.
 
 ```javascript
-// 수정 전
-var SUPABASE_URL  = 'https://xxxxxxxxxxxx.supabase.co';
-var SUPABASE_ANON = 'your-anon-key-here';
-
-// 수정 후 (본인 값으로 교체)
 var SUPABASE_URL  = 'https://abcdefghijkl.supabase.co';
-var SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...';
+var SUPABASE_ANON = 'eyJhbGciOi...';
 ```
 
-저장 후 브라우저에서 `index.html`을 열면 앱이 동작합니다.
+anon 키는 공개돼도 되는 키입니다 (권한은 schema.sql 의 규칙이 정함). **service_role 키는 절대 넣지 마세요.**
 
----
+### (6) 확인
 
-## 5. 배포 방법
+- **Database** → **Publications** → `supabase_realtime` 에 `chat_messages` 가 있는지 (schema.sql 이 넣음)
+- **Storage** 에 `post-images` 버킷(Public)이 있는지
+- 학교 이메일로 가입 → 메일의 6자리 코드 입력 → 학번으로 로그인 → 다른 브라우저에서 다른 계정으로 채팅
 
-`index.html` 단일 파일이므로 어떤 정적 호스팅 서비스에도 배포할 수 있습니다.
+### 알아 둘 점
 
-### GitHub Pages (무료, 권장)
-
-1. GitHub에서 새 저장소 생성
-2. `index.html`을 저장소 루트에 업로드 (`git push`)
-3. 저장소 Settings → **Pages** → Source: `main` 브랜치, `/ (root)` 선택 → **Save**
-4. 약 1분 후 `https://{username}.github.io/{repo-name}/` 으로 접속 가능
-
-### Netlify (무료, 드래그&드롭)
-
-1. [netlify.com](https://netlify.com) 접속 → 로그인
-2. 대시보드에서 `index.html` 파일을 드래그&드롭
-3. 바로 `https://xxxxxx.netlify.app` URL 발급
-
-### 로컬 실행
-
-`index.html`을 브라우저에서 직접 열어도 동작합니다. (파일 탐색기에서 더블클릭)
-
----
-
-## 6. 문제 해결
-
-### 앱을 열어도 데이터가 안 보여요
-
-- `SUPABASE_URL`과 `SUPABASE_ANON` 값이 올바르게 입력됐는지 확인하세요.
-- 브라우저 개발자 도구(F12) → Console 탭에서 에러 메시지를 확인하세요.
-- Supabase 대시보드 → **Table Editor**에서 테이블이 생성됐는지 확인하세요.
-
-### 회원가입/로그인이 안 돼요
-
-- SQL 실행이 완료됐는지 확인하세요 (Table Editor에 `users` 테이블 있어야 함).
-- RLS가 비활성화됐는지 확인하세요: Table Editor → `users` → RLS 배지가 `disabled`여야 합니다.
-
-### 채팅 메시지가 실시간으로 안 와요
-
-- Realtime 설정을 확인하세요: Database → Replication → `chat_messages` 토글 ON
-- 브라우저 Console에 WebSocket 관련 에러가 없는지 확인하세요.
-
-### 사진 업로드 후 게시물이 너무 느려요
-
-`posts.img` 컬럼에 base64로 저장하는 방식은 이미지 크기가 클수록 DB 용량을 많이 소비합니다.
-대용량 이미지 처리가 필요하다면 Supabase Storage로 전환을 권장합니다:
-
-1. 대시보드 → **Storage** → 새 버킷 생성 (`post-images`, Public)
-2. 이미지 업로드: `sb.storage.from('post-images').upload(path, file)`
-3. 공개 URL 저장: `sb.storage.from('post-images').getPublicUrl(path).data.publicUrl`
-
----
-
-## 설정 체크리스트
-
-설정 완료 전에 아래 항목을 모두 확인하세요:
-
-- [ ] Supabase 프로젝트 생성 완료
-- [ ] SQL 실행으로 3개 테이블 생성 (`users`, `posts`, `chat_messages`)
-- [ ] 3개 테이블 모두 RLS 비활성화
-- [ ] `chat_messages` Realtime 활성화
-- [ ] `index.html`에 `SUPABASE_URL` 입력
-- [ ] `index.html`에 `SUPABASE_ANON` 입력
-- [ ] 브라우저에서 앱 열기 → 회원가입 정상 동작 확인
-- [ ] 게시물 등록 정상 동작 확인
-- [ ] 두 브라우저 탭에서 채팅 실시간 수신 확인
+- Supabase 무료 플랜은 오래 사용하지 않으면 프로젝트가 일시 정지됩니다. 시연 전에 대시보드에서 켜져 있는지 확인하세요.
+- 사진은 Storage 의 `post-images/<사용자 id>/` 폴더에 올라가고, 본인 폴더에만 올리고 지울 수 있습니다.
+- 학교 이메일 도메인을 바꾸려면 `schema.sql` 의 `check_school_signup()` 과 `index.html` 의 `SCHOOL_EMAIL_DOMAIN` 을 함께 바꾸세요.
+- `samples.json` 을 바꾸면 `seed.sql` 도 다시 만들어야 합니다.

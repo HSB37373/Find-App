@@ -1,4 +1,4 @@
-"""찾았대 서버 — index.html 서빙 + 사진 분석 API.
+"""찾았대 서버 — index.html 서빙 + 사진 분석 API + DB API(회원·게시판·채팅, backend.py).
 
 흐름: 입구 검사(크기·형식·호출 횟수) → CLIP 분류(항상, 예비용) → [선택] Cloudflare Workers AI 로
 물건 이름·카테고리·설명 생성 → 검증 → 실패하면 CLIP + 템플릿 문장으로 대체.
@@ -36,6 +36,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from urllib.parse import urlsplit
 from PIL import Image, ImageOps, UnidentifiedImageError
 from transformers import CLIPModel, CLIPProcessor
+
+import backend
 
 BASE = Path(__file__).resolve().parent
 STATIC_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico"}  # 앱이 쓰는 이미지만 내보낸다
@@ -88,6 +90,7 @@ async def lifespan(app):
         tf = model.get_text_features(**tin)
         tf = tf / tf.norm(dim=-1, keepdim=True)
     state.update(model=model, proc=proc, tf=tf, dev=dev, dtype=dtype)
+    backend.init_db()  # SQLite 테이블 준비 + 처음 한 번 샘플 데이터
     yield
     state.clear()
 
@@ -98,6 +101,11 @@ app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
     """모든 응답에 보안 헤더. 클릭재킹(frame-ancestors/X-Frame-Options)·MIME 스니핑·외부 스크립트 삽입(CSP)을 막는다."""
+    if request.url.path.startswith("/api/") and request.url.path != "/api/health":
+        try:
+            check_origin(request)
+        except HTTPException as e:
+            return JSONResponse({"detail": e.detail}, status_code=e.status_code)
     resp = await call_next(request)
     h = resp.headers
     h["X-Content-Type-Options"] = "nosniff"
@@ -112,7 +120,10 @@ async def security_headers(request: Request, call_next):
 
 
 def client_ip(request: Request):
-    return (request.headers.get("x-forwarded-for") or "").split(",")[0].strip() or (request.client.host if request.client else "?")
+    """공개 주소의 프록시가 덮어쓰는 X-Real-IP 를 우선 쓴다. X-Forwarded-For 첫 값은 접속자가 마음대로 넣을 수 있어 호출 제한을 우회당한다."""
+    return ((request.headers.get("x-real-ip") or "").strip()
+            or (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+            or (request.client.host if request.client else "?"))
 
 
 def check_origin(request: Request):
@@ -159,7 +170,7 @@ def index():
 
 @app.get("/api/health")
 def health():
-    return {"ok": bool(state), "device": state.get("dev"), "model": MODEL_ID, "workers_ai": cf_enabled(),
+    return {"ok": bool(state), "device": state.get("dev"), "model": MODEL_ID, "workers_ai": cf_enabled(), "mail": "smtp" if backend.smtp_ready() else "log",
             "guards": dict(guards), "cf_today": cf_day["n"], "cf_daily_cap": CF_DAILY_CAP,
             "allowed_hosts": sorted(ALLOWED_HOSTS), "app_prefix": APP_PREFIX}
 
@@ -316,6 +327,9 @@ def analyze(request: Request, file: UploadFile = File(...), kind: str = Form("fo
             out["agree"] = not (conf >= 0.8 and clip_cat != ai["category"])
     out.update(thing=thing, feature=feature, name=f"{thing} 습득")
     return out
+
+
+app.include_router(backend.router)  # 맨 아래 정적 파일 라우트보다 먼저 등록돼야 함
 
 
 @app.get("/{path:path}")
