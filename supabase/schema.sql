@@ -88,6 +88,7 @@ create table if not exists public.chat_messages (
   body       text not null,
   created_at timestamptz not null default now()
 );
+alter table public.chat_messages add column if not exists img text;   -- 사진 메시지 (post-images 버킷의 공개 주소)
 create index if not exists chat_messages_room on public.chat_messages (room_id, id);
 
 create table if not exists public.reviews (
@@ -506,7 +507,7 @@ returns jsonb language sql stable security definer set search_path = '' as $$
     'role', case when r.owner_id = me then 'owner' else 'guest' end,
     'other', (select nickname from public.profiles
               where id = case when r.owner_id = me then r.guest_id else r.owner_id end),
-    'last', (select jsonb_build_object('id', m.id, 'from', pr.nickname, 'text', m.body, 'created_at', m.created_at)
+    'last', (select jsonb_build_object('id', m.id, 'from', pr.nickname, 'text', m.body, 'img', m.img, 'created_at', m.created_at)
              from public.chat_messages m join public.profiles pr on pr.id = m.sender_id
              where m.room_id = r.id order by m.id desc limit 1),
     'unread', (select count(*) from public.chat_messages m
@@ -574,8 +575,8 @@ declare
 begin
   perform public._my_room(p_room, me);
   return coalesce((
-    select jsonb_agg(jsonb_build_object('id', x.id, 'from', x.nickname, 'text', x.body, 'created_at', x.created_at) order by x.id)
-    from (select m.id, pr.nickname, m.body, m.created_at
+    select jsonb_agg(jsonb_build_object('id', x.id, 'from', x.nickname, 'text', x.body, 'img', x.img, 'created_at', x.created_at) order by x.id)
+    from (select m.id, pr.nickname, m.body, m.img, m.created_at
           from public.chat_messages m join public.profiles pr on pr.id = m.sender_id
           where m.room_id = p_room and m.id > coalesce(p_after, 0)
           order by m.id limit 500) x), '[]'::jsonb);
@@ -634,6 +635,34 @@ begin
   where id = p_room;
 end $$;
 
+-- 사진 보내기: 앱이 먼저 Storage(post-images/<내 id>/…)에 올리고 그 공개 주소를 보낸다
+create or replace function public.send_image(p_room bigint, p_img text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  me uuid := public._me();
+  r public.chat_rooms := public._my_room(p_room, me);
+  m public.chat_messages;
+begin
+  if coalesce(p_img, '') !~ ('^https://[a-z0-9-]+\.supabase\.co/storage/v1/object/public/post-images/'
+                             || me::text || '/[A-Za-z0-9._-]+$') then
+    raise exception using errcode = 'PT400', message = '사진 주소가 올바르지 않아요.';
+  end if;
+  if (select count(*) from public.chat_messages where sender_id = me and created_at > now() - interval '1 minute') >= 30 then
+    raise exception using errcode = 'PT429', message = '메시지를 너무 빨리 보내고 있어요.';
+  end if;
+  insert into public.chat_messages (room_id, sender_id, body, img) values (p_room, me, '', p_img) returning * into m;
+  update public.chat_rooms set owner_hidden = false, guest_hidden = false,
+         owner_read = case when owner_id = me then m.id else owner_read end,
+         guest_read = case when guest_id = me then m.id else guest_read end
+  where id = p_room;
+  -- 샘플 글쓴이(시연용)는 사진을 바로 본 것으로
+  if me = r.guest_id and (select is_sample from public.profiles where id = r.owner_id) then
+    update public.chat_rooms set owner_read = greatest(owner_read, m.id) where id = p_room;
+  end if;
+  return jsonb_build_object('id', m.id, 'from', (select nickname from public.profiles where id = me),
+                            'text', m.body, 'img', m.img, 'created_at', m.created_at);
+end $$;
+
 -- 상대가 마지막으로 읽은 메시지 id → 내 메시지의 '전송됨 / 읽음' 표시
 create or replace function public.room_read(p_room bigint)
 returns bigint language plpgsql stable security definer set search_path = '' as $$
@@ -673,14 +702,14 @@ revoke all on function public.user_exists(text), public.list_posts(text), public
   public.toggle_like(bigint), public.add_view(bigint), public.post_partners(bigint), public.list_reviews(),
   public.create_review(bigint, text, text[], text[], text), public.open_room(bigint), public.list_rooms(),
   public.room_messages(bigint, bigint), public.send_message(bigint, text), public.mark_read(bigint, bigint),
-  public.room_read(bigint), public.leave_room(bigint), public._in_room(bigint)
+  public.room_read(bigint), public.send_image(bigint, text), public.leave_room(bigint), public._in_room(bigint)
   from public, anon;
 grant execute on function public.user_exists(text), public.list_posts(text), public.create_post(jsonb),
   public.update_post(bigint, jsonb), public.delete_post(bigint), public.set_post_status(bigint, text, text),
   public.toggle_like(bigint), public.add_view(bigint), public.post_partners(bigint), public.list_reviews(),
   public.create_review(bigint, text, text[], text[], text), public.open_room(bigint), public.list_rooms(),
   public.room_messages(bigint, bigint), public.send_message(bigint, text), public.mark_read(bigint, bigint),
-  public.room_read(bigint), public.leave_room(bigint), public._in_room(bigint)
+  public.room_read(bigint), public.send_image(bigint, text), public.leave_room(bigint), public._in_room(bigint)
   to authenticated;
 
 
