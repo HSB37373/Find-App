@@ -988,7 +988,7 @@ var SID_RE = /^[0-9]{6,12}$/;               // 학번: 숫자 6~12자리
 var NICK_RE = /^[0-9A-Za-z가-힣_]{2,12}$/;  // 닉네임: 한글·영문·숫자 2~12자
 var DEMO = /[?&]demo=1\b/.test(location.search);
 // Supabase 로 운영하려면 아래 두 값을 넣는다 (SETUP.md 'Supabase 로 운영하기'). 비워 두면 우리 서버(server.py)를 쓴다.
-var SUPABASE_URL  = '';   // 비우면 우리 서버(backend.py, SQLite) 사용 — 최종 발표 운영 모드. Supabase 로 바꾸려면 정인의 프로젝트 URL(https://xsrozvornctcahjtylew.supabase.co)을 넣는다
+var SUPABASE_URL  = 'https://xsrozvornctcahjtylew.supabase.co';   // 운영 모드 = Supabase(정인 프로젝트). 비우면 우리 서버(backend.py, SQLite) 사용
 var SUPABASE_ANON = 'sb_publishable_ap2rCaNT4iWVCOAfwPRGCw_ZvQHn-p1';   // publishable(anon) 키 — 공개해도 되는 키. secret/service_role 키는 절대 넣지 말 것
 var SUPABASE_JS   = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js';
 var USE_SUPABASE  = !DEMO && !!(SUPABASE_URL && SUPABASE_ANON);
