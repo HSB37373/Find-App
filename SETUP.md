@@ -167,6 +167,46 @@ var SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...';
 
 ---
 
+## 7. 학교 이메일 인증 회원가입 (Brevo)
+
+회원가입은 `@suwon.ac.kr` 이메일 인증을 거쳐야 하고, 가입·로그인은 서버(`auth.py`)가 처리합니다.
+브라우저는 `users` 테이블에 직접 쓰지 않습니다.
+
+### 7-1. Supabase: 이메일 칸 추가 + 브라우저에서 users 쓰기 막기
+
+SQL Editor 에서 실행:
+
+```sql
+alter table users add column if not exists email text unique;
+
+-- 브라우저(anon 키)는 users 를 쓸 수 없고, 공개해도 되는 칸만 읽을 수 있다.
+-- (비밀번호 해시·이메일은 서버의 service_role 키로만 접근)
+revoke all on table users from anon, authenticated;
+grant select (id, student_id, nickname, created_at) on table users to anon, authenticated;
+```
+
+> 이 SQL 을 실행하지 않으면 누구나 anon 키로 `users` 에 직접 insert 해서 이메일 인증을 건너뛸 수 있습니다.
+
+### 7-2. Brevo 준비
+
+1. https://www.brevo.com 가입 (무료, 하루 300통)
+2. **Senders** 에서 보내는 주소(예: 팀 Gmail)를 추가하고 메일로 온 인증을 완료
+   - 내 도메인이 없으므로 실제 발신 주소는 `...@brevosend.com` 으로 바뀌어 나갑니다. 스팸함으로 갈 수 있으니 처음에 꼭 테스트하세요.
+3. **SMTP & API › API Keys** 에서 API 키 발급
+4. 처음 발송 시 "account not activated" 류 오류가 나면 Brevo 계정 활성화(본인 확인)를 먼저 마쳐야 합니다. 오류 내용은 서버 터미널에 `[auth] Brevo 발송 실패 ...` 로 찍힙니다.
+
+### 7-3. 서버 실행
+
+```bash
+cp .env.example .env     # 값 채우기
+set -a; source .env; set +a
+uvicorn server:app --host 0.0.0.0 --port 6000
+```
+
+`https://ahnbi4.suwon.ac.kr:5400/<아이디>/api/health` 에서 `"signup": true` 이면 설정 완료입니다.
+
+---
+
 ## 설정 체크리스트
 
 설정 완료 전에 아래 항목을 모두 확인하세요:
@@ -177,6 +217,8 @@ var SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...';
 - [ ] `chat_messages` Realtime 활성화
 - [ ] `index.html`에 `SUPABASE_URL` 입력
 - [ ] `index.html`에 `SUPABASE_ANON` 입력
-- [ ] 브라우저에서 앱 열기 → 회원가입 정상 동작 확인
+- [ ] `users` 에 email 칸 추가 + 권한 SQL 실행 (7-1)
+- [ ] `.env` 에 Brevo·Supabase 키 입력 후 서버 실행 (7-3)
+- [ ] 학교 메일로 인증번호 수신 → 회원가입 정상 동작 확인
 - [ ] 게시물 등록 정상 동작 확인
 - [ ] 두 브라우저 탭에서 채팅 실시간 수신 확인

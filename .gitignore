@@ -3,3 +3,4 @@ __pycache__/
 *.pyc
 .cf_env
 .env
+*.swp

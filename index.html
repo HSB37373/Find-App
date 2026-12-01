@@ -506,6 +506,14 @@
     .afi::placeholder{color:#bbb;}
     .auth-err{font-size:12px;color:#e74c3c;margin-top:5px;display:none;}
     .auth-err.on{display:block;}
+    .afrow{display:flex;gap:8px;}
+    .afrow .afi{flex:1;min-width:0;}
+    .af-sbtn{flex:none;padding:0 14px;border:1.5px solid var(--navy);border-radius:10px;background:#fff;
+             color:var(--navy);font-size:13px;font-weight:700;white-space:nowrap;cursor:pointer;font-family:inherit;}
+    .af-sbtn:disabled{opacity:.45;cursor:default;}
+    .af-hint{font-size:12px;color:var(--sub);margin-top:5px;line-height:1.5;}
+    .af-hint.ok{color:#2e7d32;font-weight:700;}
+    .af-hint.bad{color:#e74c3c;}
     .auth-btn{width:100%;padding:15px;background:var(--navy);color:#fff;border:none;
               border-radius:12px;font-size:16px;font-weight:800;cursor:pointer;
               font-family:inherit;margin-top:6px;}
@@ -583,6 +591,26 @@
       </div>
       <!-- 회원가입 -->
       <div id="auth-signup" style="display:none">
+        <div class="afg">
+          <div class="afl">학교 이메일</div>
+          <div class="afrow">
+            <input class="afi" id="su-em" type="email" placeholder="example@suwon.ac.kr" maxlength="80"
+                   autocomplete="email" onkeydown="if(event.key==='Enter')sendEmailCode()">
+            <button class="af-sbtn" id="su-em-btn" type="button" onclick="sendEmailCode()">인증번호 받기</button>
+          </div>
+          <div class="af-hint" id="su-em-hint">수원대 이메일로만 가입할 수 있어요.</div>
+        </div>
+        <div class="afg" id="su-code-row" style="display:none">
+          <div class="afl">인증번호</div>
+          <div class="afrow">
+            <input class="afi" id="su-code" type="text" inputmode="numeric" autocomplete="one-time-code"
+                   placeholder="메일로 받은 6자리 숫자" maxlength="6"
+                   oninput="this.value=this.value.replace(/[^0-9]/g,'')"
+                   onkeydown="if(event.key==='Enter')verifyEmailCode()">
+            <button class="af-sbtn" id="su-code-btn" type="button" onclick="verifyEmailCode()">확인</button>
+          </div>
+          <div class="af-hint" id="su-code-hint"></div>
+        </div>
         <div class="afg">
           <div class="afl">아이디</div>
           <input class="afi" id="su-id" type="text" placeholder="영문·숫자 조합 4~20자" maxlength="20"
@@ -1080,15 +1108,89 @@ function switchAuthTab(t){
   document.querySelectorAll('.auth-err').forEach(function(e){e.classList.remove('on');});
 }
 
+// 회원가입·로그인은 서버(auth.py)가 처리한다. 브라우저는 users 테이블에 직접 쓰지 않는다.
+async function apiPost(path,data){
+  try{
+    var r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+    var j=await r.json().catch(function(){return {};});
+    if(r.ok)return {ok:true,data:j};
+    var d=j.detail;
+    return {ok:false,msg:typeof d==='string'?d:(d&&d.msg)||'요청을 처리하지 못했어요',field:d&&d.field};
+  }catch(e){return {ok:false,msg:'서버에 연결할 수 없어요'};}
+}
+
 async function doLogin(){
   var sid=document.getElementById('li-id').value.trim();
   var pw=document.getElementById('li-pw').value;
   var err=document.getElementById('li-err');
   err.classList.remove('on');
-  var res=await sb.from('users').select('*').eq('student_id',sid).eq('password',pw).maybeSingle();
-  if(!res.data){err.classList.add('on');return;}
-  localStorage.setItem('cjd2_session',JSON.stringify({studentId:res.data.student_id,nickname:res.data.nickname}));
+  if(!sid||!pw){err.classList.add('on');return;}
+  var res=await apiPost('api/login',{student_id:sid,password:pw});
+  if(!res.ok){err.textContent=res.msg;err.classList.add('on');return;}
+  localStorage.setItem('cjd2_session',JSON.stringify({studentId:res.data.studentId,nickname:res.data.nickname}));
   afterAuth(res.data.nickname);
+}
+
+// 이메일 인증 상태: 인증번호를 보낸 주소, 인증 후 받은 1회용 가입 토큰
+var SU={sentTo:'',token:'',timer:null};
+var SCHOOL_EMAIL_RE=/^[a-z0-9._-]{1,64}@suwon\.ac\.kr$/;
+
+function setHint(id,msg,cls){var el=document.getElementById(id);el.textContent=msg;el.className='af-hint'+(cls?' '+cls:'');}
+
+function resetEmailVerify(){
+  clearInterval(SU.timer);
+  SU={sentTo:'',token:'',timer:null};
+  var em=document.getElementById('su-em');em.disabled=false;
+  document.getElementById('su-em-btn').disabled=false;
+  document.getElementById('su-em-btn').textContent='인증번호 받기';
+  document.getElementById('su-code-row').style.display='none';
+  document.getElementById('su-code').value='';
+  setHint('su-em-hint','수원대 이메일로만 가입할 수 있어요.');
+}
+
+async function sendEmailCode(){
+  var email=document.getElementById('su-em').value.trim().toLowerCase();
+  if(!SCHOOL_EMAIL_RE.test(email)){setHint('su-em-hint','수원대 이메일(@suwon.ac.kr)을 입력해주세요','bad');return;}
+  var btn=document.getElementById('su-em-btn');
+  btn.disabled=true;btn.textContent='보내는 중…';
+  var res=await apiPost('api/email/send-code',{email:email});
+  if(!res.ok){
+    btn.disabled=false;btn.textContent=SU.sentTo?'다시 받기':'인증번호 받기';
+    setHint('su-em-hint',res.msg,'bad');return;
+  }
+  SU.sentTo=email;SU.token='';
+  setHint('su-em-hint','인증번호를 보냈어요. 메일함과 스팸함을 확인해주세요 (보낸 주소가 @brevosend.com 일 수 있어요).');
+  document.getElementById('su-code-row').style.display='block';
+  document.getElementById('su-code').value='';
+  document.getElementById('su-code').focus();
+  var left=res.data.expires_in||300, gap=60;
+  clearInterval(SU.timer);
+  var tick=function(){
+    if(SU.token){clearInterval(SU.timer);return;}
+    setHint('su-code-hint',left>0?'남은 시간 '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'인증번호가 만료됐어요. 다시 받아주세요',left>0?'':'bad');
+    btn.textContent=gap>0?'다시 받기 ('+gap+')':'다시 받기';
+    btn.disabled=gap>0;
+    left--;gap--;
+    if(left<0&&gap<0)clearInterval(SU.timer);
+  };
+  tick();SU.timer=setInterval(tick,1000);
+}
+
+async function verifyEmailCode(){
+  var code=document.getElementById('su-code').value.trim();
+  if(!SU.sentTo){return;}
+  if(!/^[0-9]{6}$/.test(code)){setHint('su-code-hint','6자리 숫자를 입력해주세요','bad');return;}
+  var btn=document.getElementById('su-code-btn');btn.disabled=true;
+  var res=await apiPost('api/email/verify',{email:SU.sentTo,code:code});
+  btn.disabled=false;
+  if(!res.ok){setHint('su-code-hint',res.msg,'bad');return;}
+  clearInterval(SU.timer);
+  SU.token=res.data.signup_token;
+  var em=document.getElementById('su-em');em.value=SU.sentTo;em.disabled=true;
+  var ebtn=document.getElementById('su-em-btn');ebtn.disabled=false;ebtn.textContent='변경';
+  ebtn.onclick=function(){ebtn.onclick=sendEmailCode;resetEmailVerify();};
+  document.getElementById('su-code-row').style.display='none';
+  setHint('su-em-hint','✓ 이메일 인증 완료','ok');
 }
 
 async function doSignup(){
@@ -1097,19 +1199,23 @@ async function doSignup(){
   var pw=document.getElementById('su-pw').value;
   var pw2=document.getElementById('su-pw2').value;
   document.querySelectorAll('.auth-err').forEach(function(e){e.classList.remove('on');});
+  if(!SU.token){toast('학교 이메일 인증을 먼저 완료해주세요');document.getElementById('su-em').focus();return;}
   if(!sid||!nm){toast('모든 필드를 입력해주세요');return;}
   if(sid.length<4||!/^[a-zA-Z0-9_]+$/.test(sid)){toast('아이디는 영문·숫자·_로 4자 이상 입력해주세요');return;}
   if(nm.length<2){toast('닉네임은 2자 이상이어야 해요');return;}
   if(pw.length<6){toast('비밀번호는 6자 이상이어야 해요');return;}
   if(pw!==pw2){document.getElementById('su-pw-err').classList.add('on');return;}
-  var eid=await sb.from('users').select('id').eq('student_id',sid).maybeSingle();
-  if(eid.data){document.getElementById('su-id-err').classList.add('on');return;}
-  var enm=await sb.from('users').select('id').eq('nickname',nm).maybeSingle();
-  if(enm.data){document.getElementById('su-nm-err').classList.add('on');return;}
-  var ins=await sb.from('users').insert({student_id:sid,nickname:nm,password:pw});
-  if(ins.error){toast('가입 중 오류가 발생했습니다');return;}
-  localStorage.setItem('cjd2_session',JSON.stringify({studentId:sid,nickname:nm}));
-  afterAuth(nm);
+  var res=await apiPost('api/signup',{signup_token:SU.token,student_id:sid,nickname:nm,password:pw});
+  if(!res.ok){
+    if(res.field==='id'){document.getElementById('su-id-err').textContent=res.msg;document.getElementById('su-id-err').classList.add('on');}
+    else if(res.field==='nm'){document.getElementById('su-nm-err').textContent=res.msg;document.getElementById('su-nm-err').classList.add('on');}
+    else if(res.field==='email'){resetEmailVerify();setHint('su-em-hint',res.msg,'bad');}
+    else toast(res.msg);
+    return;
+  }
+  resetEmailVerify();
+  localStorage.setItem('cjd2_session',JSON.stringify({studentId:res.data.studentId,nickname:res.data.nickname}));
+  afterAuth(res.data.nickname);
 }
 
 async function afterAuth(nickname){

@@ -9,6 +9,8 @@
 Workers AI 를 켜려면 서버를 띄우는 셸에 환경변수를 넣는다 (코드·저장소에 키를 넣지 말 것):
     export CF_ACCOUNT_ID=...   export CF_API_TOKEN=...   [export CF_MODEL=@cf/mistralai/mistral-small-3.1-24b-instruct]
 (llama-3.2-11b-vision 은 Meta 라이선스 동의 전에는 403 이 난다.)
+
+회원가입·로그인(학교 이메일 인증) API 는 auth.py — 필요한 환경변수는 그 파일 맨 위와 .env.example 참고.
 """
 import base64
 import colorsys
@@ -28,6 +30,8 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 from PIL import Image, ImageOps, UnidentifiedImageError
 from transformers import CLIPModel, CLIPProcessor
+
+import auth
 
 BASE = Path(__file__).resolve().parent
 STATIC_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico"}  # 앱이 쓰는 이미지만 내보낸다
@@ -76,6 +80,7 @@ async def lifespan(app):
 
 
 app = FastAPI(lifespan=lifespan)
+app.include_router(auth.router)
 
 
 def cf_enabled():
@@ -89,11 +94,11 @@ def index():
 
 @app.get("/api/health")
 def health():
-    return {"ok": bool(state), "device": state.get("dev"), "model": MODEL_ID, "workers_ai": cf_enabled()}
+    return {"ok": bool(state), "device": state.get("dev"), "model": MODEL_ID, "workers_ai": cf_enabled(), "signup": auth.configured()}
 
 
 def check_rate(request: Request):
-    ip = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip() or request.client.host
+    ip = auth.client_ip(request)  # X-Forwarded-For 첫 값은 조작 가능 → 프록시가 넣는 X-Real-IP
     q, now = hits[ip], time.time()
     while q and now - q[0] > RATE_WINDOW:
         q.popleft()

@@ -152,39 +152,18 @@ var ST = {
 
 ## 4. 인증 시스템
 
-```javascript
-async function doLogin() {
-  var res = await sb.from('users')
-    .select('*')
-    .eq('student_id', sid)
-    .eq('password', pw)
-    .maybeSingle();
-  if (!res.data) { /* 에러 표시 */ return; }
-  localStorage.setItem('cjd2_session', JSON.stringify({
-    studentId: res.data.student_id,
-    nickname: res.data.nickname
-  }));
-  afterAuth(res.data.nickname);
-}
-```
+회원가입·로그인은 서버의 `auth.py` 가 처리한다 (설정: SETUP.md 7장).
 
-- `maybeSingle()`: 결과가 0건이면 `null` 반환 (에러 없음), 1건이면 객체 반환
-- 세션은 `localStorage`에 저장 → 페이지 새로고침 후에도 유지
-- 앱 시작 시 `getSession()`으로 세션 확인 → 있으면 `afterAuth()` 바로 호출
+| API | 하는 일 |
+|---|---|
+| `api/email/send-code` | `@suwon.ac.kr` 주소인지 검사 → 6자리 인증번호를 Brevo API 로 발송 (5분 유효) |
+| `api/email/verify` | 인증번호 확인 (5번 틀리면 무효) → 15분짜리 1회용 `signup_token` 발급 |
+| `api/signup` | 토큰 확인 → 아이디·닉네임·이메일 중복 검사 → 비밀번호를 scrypt 해시로 저장 |
+| `api/login` | 서버에서 해시 비교. 예전 평문 비밀번호 계정은 로그인 성공 시 해시로 바뀐다 |
 
-```javascript
-// 초기화
-(function(){
-  var _session = getSession();
-  if (_session) {
-    afterAuth(_session.nickname);   // 자동 로그인
-  } else {
-    switchAuthTab('login');         // 로그인 화면 표시
-  }
-})();
-```
-
-회원가입 시 아이디·닉네임 중복을 `maybeSingle()`로 두 번 확인 후 `insert` 합니다.
+- 남용 방지: 같은 주소 재발송 60초 간격·하루 5통, IP당 시간당 10통, 서버 전체 하루 250통(Brevo 무료 300통 아래), 아이디당 10분에 로그인 10회
+- 인증번호·토큰은 서버 메모리에만 있다 → 서버를 재시작하면 진행 중이던 인증은 처음부터 다시
+- 세션은 여전히 `localStorage('cjd2_session')` 에 저장 → 페이지 새로고침 후에도 유지
 
 ---
 
