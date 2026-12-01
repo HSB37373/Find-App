@@ -11,7 +11,7 @@
 7. [게시물 등록 / 수정 / 삭제](#7-게시물-등록--수정--삭제)
 8. [지도 기능](#8-지도-기능)
 9. [좋아요 & 조회수](#9-좋아요--조회수)
-10. [실시간 채팅](#10-실시간-채팅)
+10. [1:1 채팅](#10-11-채팅)
 11. [유저 프로필](#11-유저-프로필)
 12. [상태 변경](#12-상태-변경)
 13. [매너온도](#13-매너온도)
@@ -21,10 +21,14 @@
 ## 1. 전체 구조
 
 ```
+server.py          FastAPI 서버: index.html · 사진 분석(CLIP) · backend 라우터
+backend.py         DB API: 회원가입(학교 이메일 인증) · 게시판 · 1:1 채팅 · 매너 평가 · 사진 저장
+samples.json       샘플 게시물·리뷰·자동 답장 (서버가 처음 한 번 DB에 넣음, 데모 모드도 사용)
+data/              SQLite DB(findapp.db)와 올린 사진(uploads/) — 깃에 올리지 않음
+supabase/          Supabase 로 운영할 때: schema.sql(테이블·보안 규칙·함수) · seed.sql(샘플)
 index.html
 ├── <head>
-│   ├── Leaflet CSS/JS (지도)
-│   └── Supabase JS SDK (CDN)
+│   └── Leaflet CSS/JS (지도)
 ├── <body>  — 모든 화면을 하나의 HTML에 포함
 │   ├── #auth-scr       로그인 / 회원가입
 │   ├── #univ-scr       대학 선택
@@ -39,8 +43,11 @@ index.html
 └── <script>  — 모든 로직 (약 900줄)
 ```
 
-**설계 철학**: 별도 빌드 도구 없이 HTML 단일 파일로 배포 가능하도록 설계했습니다.
-Supabase JS SDK만 CDN으로 불러와 백엔드와 통신합니다.
+**설계**: 화면은 빌드 도구 없이 `index.html` 하나에 있고, 데이터는 같은 서버(`server.py` + `backend.py`)의
+`api/…` 주소로 주고받습니다. 앱 안에서는 모든 서버 호출이 `API` 객체 하나를 거칩니다
+(`serverApi` = 우리 서버, `makeSupabaseApi()` = Supabase, `makeDemoApi()` = 데모 모드용 메모리 버전 — 응답 모양은 모두 같음).
+`index.html` 의 `SUPABASE_URL`·`SUPABASE_ANON` 을 넣으면 Supabase, 비워 두면 우리 서버를 씁니다.
+Supabase 버전은 테이블을 직접 읽고 쓰지 않고 `supabase/schema.sql` 의 함수(rpc)만 부르며, 같은 규칙을 DB 함수가 지킵니다.
 
 ---
 
@@ -77,114 +84,64 @@ function closeDet(){
 
 ## 3. 데이터 모델
 
-### Supabase 테이블
+SQLite (`data/findapp.db`). 테이블 정의는 `backend.py` 의 `SCHEMA`.
+누가 무엇을 바꿀 수 있는지는 서버가 로그인 토큰으로 확인합니다 (앱이 보낸 닉네임을 믿지 않음).
 
-#### `users`
-| 컬럼 | 타입 | 설명 |
+| 테이블 | 내용 | 규칙 |
 |---|---|---|
-| `id` | bigint (PK, auto) | 내부 식별자 |
-| `student_id` | text (unique) | 로그인 아이디 |
-| `nickname` | text (unique) | 앱 내 표시 이름 |
-| `password` | text | 비밀번호 (평문) |
-| `created_at` | timestamptz | 가입 시각 |
+| `users` | 학번(로그인 아이디) · 학교 이메일 · 닉네임 · 비밀번호 해시(scrypt) | 학번·이메일·닉네임은 각각 하나뿐. 샘플 글쓴이는 `is_sample=1` (로그인 불가) |
+| `pending_signups` | 인증 코드를 기다리는 가입 신청 (코드는 해시로 저장) | 10분 유효, 5번 틀리면 다시 받기, 재전송은 60초에 한 번 |
+| `sessions` | 로그인 토큰(해시) | 30일 유효, 로그아웃하면 삭제 |
+| `posts` | 게시물 (`author_id`, `resolved_with` 는 사용자 id) | 수정·삭제·상태 변경은 글쓴이만 |
+| `post_likes` | (게시물, 사용자) 좋아요 | 한 사람당 한 번 |
+| `post_views` | (게시물, 사용자) 조회 기록 | 조회수는 한 사람당 한 번만 오름 |
+| `chat_rooms` | 게시물 · 글쓴이 · 문의한 사람 · 각자 마지막으로 읽은 메시지 · 나가기 여부 | (게시물, 문의한 사람)마다 방 하나 |
+| `chat_messages` | 방 · 보낸 사람 · 내용 · 시각 | 그 방의 두 사람만 읽고 씀 |
+| `reviews` | 매너 평가 (보낸·받은 사람 id, 항목, 후기, `returned`) | 해결된 거래의 두 사람만, 서로 한 번씩 |
 
-#### `posts`
-| 컬럼 | 타입 | 설명 |
-|---|---|---|
-| `id` | bigint (PK, auto) | 게시물 ID |
-| `type` | text | `'lost'` 또는 `'found'` |
-| `title` | text | 물품명 |
-| `category` | text | 전자기기 / 가방/지갑 / 의류 등 |
-| `location` | text | 분실/습득 위치 텍스트 |
-| `date` | text | 날짜 (YYYY-MM-DD) |
-| `author` | text | 작성자 닉네임 |
-| `desc` | text | 상세 설명 |
-| `status` | text | `'active'` 또는 `'resolved'` |
-| `likes` | text[] | 좋아요 누른 닉네임 배열 |
-| `views` | integer | 조회수 |
-| `img` | text | 사진 base64 데이터 URL |
-| `coords` | jsonb | `{lat, lng, addr}` 지도 좌표 |
-| `univ` | text | 소속 대학명 |
-| `resolved_with` | text | 해결을 도와준 상대 닉네임 (매너온도) |
-| `created_at` | timestamptz | 등록 시각 |
-
-#### `chat_messages`
-| 컬럼 | 타입 | 설명 |
-|---|---|---|
-| `id` | bigint (PK, auto) | 메시지 ID |
-| `post_id` | bigint | 연관 게시물 ID |
-| `from_user` | text | 발신자 닉네임 |
-| `msg_text` | text | 메시지 내용 |
-| `msg_time` | text | 표시 시각 (`HH:MM`) |
-| `created_at` | timestamptz | 실제 전송 시각 (정렬용) |
+앱이 받는 게시물 모양은 예전과 같습니다: `author`, `resolved_with` 는 닉네임, `likes` 는 닉네임 배열.
 
 ### 전역 상태 객체 `ST`
 
 ```javascript
 var ST = {
-  posts: [],          // 현재 대학의 게시물 배열
-  me: '',             // 로그인한 유저 닉네임
-  tab: 'all',         // 탭 필터: all / lost / found
-  sf: 'active',       // 상태 필터: active / all / resolved
-  cf: '',             // 카테고리 필터
-  q: '',              // 검색어
-  regType: 'lost',    // 등록 폼 유형
-  photoUrl: null,     // 등록 사진 base64
-  chats: {},          // 채팅 메시지 { [postId]: Message[] }
-  univ: '',           // 선택한 대학명
-  editId: null,       // 수정 중인 게시물 ID
-  statusPickId: null, // 상태 변경 대상 ID
-  mapCoords: null,    // 등록 폼 지도 좌표
+  posts: [],      // 서버에서 받은 게시물
+  me: '',         // 로그인한 유저 닉네임
+  rooms: {},      // 열어 본 채팅방 { id, post_id, other, msgs: [...], after }
+  roomList: [],   // 내 채팅방 목록 (채팅 목록 · 안 읽은 수 배지)
+  reviews: [],    // 매너 평가
+  // 필터·화면 상태: tab, sf, cf, q, regType, photoUrl, editId, mapCoords ...
 };
 ```
 
-### localStorage 사용처 (최소화)
+### localStorage 사용처
 
 | 키 | 내용 |
 |---|---|
-| `cjd2_session` | 로그인 세션 `{studentId, nickname}` |
-| `cjd2_lastUniv` | 마지막 선택 대학 (자동 재진입용) |
-| `cjd2_my_chats_{대학}` | 내가 참여한 채팅의 post_id 목록 |
+| `findapp_token` | 로그인 토큰 (매 요청에 `Authorization: Bearer …` 로 보냄) |
+| `cjd2_lastUniv` | 마지막 선택 대학 |
 
-게시물·채팅 데이터는 모두 Supabase에 저장됩니다.
+쿠키 대신 토큰을 쓰는 이유: 공개 주소(`ahnbi4.suwon.ac.kr:5400`)를 다른 학생 앱들과 같이 쓰므로 쿠키가 섞일 수 있습니다.
 
 ---
 
 ## 4. 인증 시스템
 
-```javascript
-async function doLogin() {
-  var res = await sb.from('users')
-    .select('*')
-    .eq('student_id', sid)
-    .eq('password', pw)
-    .maybeSingle();
-  if (!res.data) { /* 에러 표시 */ return; }
-  localStorage.setItem('cjd2_session', JSON.stringify({
-    studentId: res.data.student_id,
-    nickname: res.data.nickname
-  }));
-  afterAuth(res.data.nickname);
-}
-```
+학번 로그인 + 학교 이메일(@suwon.ac.kr) 인증 코드. 메일 서버 설정은 `SETUP.md` 참고.
 
-- `maybeSingle()`: 결과가 0건이면 `null` 반환 (에러 없음), 1건이면 객체 반환
-- 세션은 `localStorage`에 저장 → 페이지 새로고침 후에도 유지
-- 앱 시작 시 `getSession()`으로 세션 확인 → 있으면 `afterAuth()` 바로 호출
+| 단계 | 화면 | API |
+|---|---|---|
+| 회원가입 신청 | `#auth-signup` 학번·학교 이메일·닉네임·비밀번호 | `POST api/auth/signup` → 6자리 코드를 메일로 보냄 |
+| 이메일 인증 | `#auth-verify` 코드 입력 | `POST api/auth/verify` → 계정 생성 + 토큰 |
+| 코드 다시 받기 | `#auth-verify` | `POST api/auth/resend` (60초에 한 번) |
+| 로그인 | `#auth-login` 학번 + 비밀번호 | `POST api/auth/login` → 토큰 |
+| 자동 로그인 | 시작할 때 | 저장된 토큰으로 `GET api/auth/me` |
+| 로그아웃 | 메뉴 | `POST api/auth/logout` |
 
-```javascript
-// 초기화
-(function(){
-  var _session = getSession();
-  if (_session) {
-    afterAuth(_session.nickname);   // 자동 로그인
-  } else {
-    switchAuthTab('login');         // 로그인 화면 표시
-  }
-})();
-```
-
-회원가입 시 아이디·닉네임 중복을 `maybeSingle()`로 두 번 확인 후 `insert` 합니다.
+- 인증을 마치기 전에는 계정이 없어서 학번·닉네임을 차지하지 않습니다.
+- 학교 이메일이 아니면 서버가 거절해서 메일도 나가지 않습니다.
+- 토큰이 만료·무효가 되면(서버가 401) 자동으로 로그인 화면으로 돌아갑니다.
+- 데모 모드(`?demo=1`)는 로그인 없이 `데모사용자`로 바로 입장합니다.
 
 ---
 
@@ -223,7 +180,7 @@ function renderUnivList() {
 }
 ```
 
-대학 선택 시 `selectUniv(name)` → `initData()` → Supabase에서 해당 대학 게시물 로드.
+대학 선택 시 `selectUniv(name)` → `initData()` → 서버(`GET api/posts`)에서 게시물 · 평가 · 내 채팅방 목록을 불러옵니다.
 대학별로 게시물이 완전히 분리됩니다 (`posts.univ = '서울대학교'` 식으로 필터).
 
 ---
@@ -254,7 +211,7 @@ function getFeed() {
 }
 ```
 
-Supabase에서 가져온 데이터를 클라이언트에서 필터링합니다.
+서버에서 가져온 데이터를 클라이언트에서 필터링합니다.
 데이터가 이미 `ST.posts`에 메모리 캐싱되어 있어 매번 DB 요청을 하지 않습니다.
 
 ### 상단 통계 칩 (`setStat`)
@@ -275,53 +232,25 @@ function setStat(k) {
 
 ## 7. 게시물 등록 / 수정 / 삭제
 
-### 등록 (새 게시물)
+### 등록 · 수정 · 삭제
 
 ```javascript
-var np = {
-  type: ST.regType, title: name, category: catRaw,
-  location: loc, date: date, author: ST.me, desc: desc,
-  status: 'active', likes: [], views: 0,
-  img: ST.photoUrl || null, coords: ST.mapCoords || null,
-  univ: ST.univ
-};
-var ins = await sb.from('posts').insert(np).select().single();
-ST.posts.unshift(ins.data);  // 로컬 캐시에도 추가
+var body = { type, title, category, location, date, desc, coords, img: ST.photoUrl || null };
+replacePost(await API.updatePost(ST.editId, body));   // 수정
+ST.posts.unshift(await API.createPost(body));          // 등록
+await API.deletePost(id);                              // 삭제
 ```
 
-`.select().single()`로 삽입된 행을 즉시 반환받아 `ST.posts`에 추가합니다.
-페이지 새로고침 없이 피드에 바로 반영됩니다.
-
-### 수정
-
-```javascript
-var res = await sb.from('posts').update(upd).eq('id', ST.editId);
-var idx = ST.posts.findIndex(x => x.id === ST.editId);
-if (idx > -1) Object.assign(ST.posts[idx], upd);  // 로컬 캐시 동기화
-```
-
-### 삭제
-
-```javascript
-await sb.from('posts').delete().eq('id', id);
-ST.posts = ST.posts.filter(x => x.id !== id);
-```
+서버가 저장한 게시물을 그대로 돌려주므로 `ST.posts` 를 그 값으로 바꿉니다 (`replacePost`).
+수정·삭제는 글쓴이만 가능합니다 (서버가 403).
+게시물을 지우면 그 글의 채팅방과 올린 사진 파일도 함께 지워집니다.
 
 ### 사진 업로드
 
-`FileReader.readAsDataURL()`로 이미지를 base64 문자열로 변환 후 `posts.img` 컬럼에 저장합니다.
-별도 스토리지 서버 없이 동작하지만, 큰 이미지는 DB 용량을 많이 차지합니다.
-
-```javascript
-function handlePhoto(inp) {
-  var reader = new FileReader();
-  reader.onload = function(e) {
-    ST.photoUrl = e.target.result;  // base64 data URL
-    // 미리보기 렌더링...
-  };
-  reader.readAsDataURL(inp.files[0]);
-}
-```
+앱은 사진을 줄여(`shrinkPhoto`, 긴 변 1280) `data:image/jpeg;base64,…` 로 보냅니다.
+서버는 이를 JPEG 파일로 다시 저장해(긴 변 최대 1600, 위치 정보 등 EXIF 제거) `data/uploads/` 에 두고,
+게시물에는 `uploads/<파일명>.jpg` 경로만 저장합니다. 사진은 `GET uploads/<파일명>` 으로 받습니다.
+외부 주소의 사진은 받지 않습니다.
 
 ---
 
@@ -370,127 +299,40 @@ if (p.coords) {
 
 ## 9. 좋아요 & 조회수
 
-### 좋아요 (중복 방지)
-
-`posts.likes`는 `text[]` 타입으로, 좋아요를 누른 닉네임 배열을 저장합니다.
-
-```javascript
-async function like(id) {
-  var likes = Array.isArray(p.likes) ? p.likes.slice() : [];
-  var idx = likes.indexOf(ST.me);
-  if (idx > -1) likes.splice(idx, 1);   // 좋아요 취소
-  else          likes.push(ST.me);       // 좋아요 추가
-  p.likes = likes;
-  await sb.from('posts').update({ likes }).eq('id', id);
-}
-```
-
-### 조회수 (세션 중복 방지)
-
-`Set`으로 이미 조회한 게시물을 추적하여 중복 카운팅을 방지합니다.
-
-```javascript
-var _viewedPosts = new Set();
-
-async function openDet(id) {
-  if (!_viewedPosts.has(id)) {
-    _viewedPosts.add(id);
-    p.views++;
-    await sb.from('posts').update({ views: p.views }).eq('id', id);
-  }
-  // 상세 렌더링...
-}
-```
-
-같은 상세 보기를 여러 번 열어도(좋아요·상태변경 후 새로고침 등) 조회수는 1회만 증가합니다.
+- 좋아요: `API.like(id)` → 서버가 (게시물, 나)를 넣거나 빼고 좋아요 누른 닉네임 목록을 돌려줍니다. 동시에 눌러도 서로 덮어쓰지 않습니다.
+- 조회수: 상세를 처음 열 때 `API.view(id)` → 서버가 한 사람당 한 번만 올립니다.
 
 ---
 
-## 10. 실시간 채팅
+## 10. 1:1 채팅
 
-Supabase Realtime의 `postgres_changes`를 사용합니다.
+게시물마다 **글쓴이 ↔ 문의한 사람** 방이 하나씩 생깁니다. 한 게시물에 여러 사람이 문의하면 방도 여러 개입니다.
 
-### 구독 설정
+| 동작 | 함수 | API |
+|---|---|---|
+| 게시물에서 "채팅하기" | `doChat(postId)` | `POST api/chat/rooms` — 방을 열거나 만듦 (내 글에는 불가) |
+| 채팅 목록 | `openChatList()` · `refreshRooms()` | `GET api/chat/rooms` — 내가 글쓴이거나 문의한 사람인 방 (메시지 있는 방만) |
+| 메시지 받기 | `pollChat()` | `GET api/chat/rooms/{id}/messages?after=마지막id` |
+| 메시지 보내기 | `sendMsg()` | `POST api/chat/rooms/{id}/messages` |
+| 읽음 처리 | `pollChat()` | `POST api/chat/rooms/{id}/read` |
+| 나가기 | `leaveChat()` | `POST api/chat/rooms/{id}/leave` — 상대가 새 메시지를 보내면 다시 보임 |
 
-채팅방을 열 때 해당 `post_id`에 대한 실시간 구독을 시작합니다:
+- **새 메시지 확인**: 우리 서버는 채팅 화면이 열려 있으면 2.5초마다(`CHAT_POLL_MS`), 그 밖에는 15초마다 채팅 목록을 다시 받아 헤더 배지(안 읽은 메시지 수)를 갱신합니다. 탭이 안 보일 때는 쉽니다.
+- Supabase 는 Realtime(`API.watch`)으로 내 방의 새 메시지를 바로 받고, 주기 확인은 놓친 메시지용으로만 합니다 (채팅 화면 10초).
+- 글쓴이 쪽 목록에는 "내 글 문의" 표시가 붙습니다.
+- 다른 사람의 방은 읽을 수도 쓸 수도 없습니다 (서버가 404).
 
-```javascript
-function subscribeChat(postId) {
-  if (_chatChannel) { sb.removeChannel(_chatChannel); }
-  _chatChannel = sb.channel('chat:' + postId)
-    .on('postgres_changes', {
-      event: 'INSERT',
-      schema: 'public',
-      table: 'chat_messages',
-      filter: 'post_id=eq.' + postId
-    }, function(payload) {
-      var m = payload.new;
-      if (m.from_user === ST.me) return;  // 내가 보낸 메시지는 이미 로컬에 추가됨
-      ST.chats[postId].push({
-        from: m.from_user, text: m.msg_text, time: m.msg_time
-      });
-      renderChat(postId);
-      scrollToBottom();
-    })
-    .subscribe();
-}
-```
+### 샘플 글쓴이 자동 응답
 
-### 메시지 전송
-
-```javascript
-async function sendMsg() {
-  var time = nt();  // "HH:MM"
-  // 1) 즉시 UI 반영 (낙관적 업데이트)
-  ST.chats[id].push({ from: ST.me, text: txt, time: time });
-  renderChat(id);
-  // 2) Supabase에 저장 (Realtime이 상대방에게 전달)
-  await sb.from('chat_messages').insert({
-    post_id: id, from_user: ST.me, msg_text: txt, msg_time: time
-  });
-}
-```
-
-내가 보낸 메시지는 먼저 로컬에 추가(낙관적 업데이트)하고, Supabase 저장 후 Realtime 이벤트가 오면 `from_user === ST.me` 조건으로 스킵하여 중복을 방지합니다.
-
-### 채팅 참여 추적
-
-참여 중인 채팅의 `post_id`는 `localStorage`에 저장합니다.
-앱 재시작 시 이 목록으로 Supabase에서 메시지를 로드합니다.
-
-```javascript
-function trackChat(pid) {
-  var key = 'cjd2_my_chats_' + ST.univ;
-  var list = JSON.parse(localStorage.getItem(key) || '[]');
-  if (list.indexOf(pid) < 0) { list.push(pid); localStorage.setItem(key, JSON.stringify(list)); }
-}
-```
-
-### 샘플 게시물 자동 응답
-
-`SAMPLE_AUTHORS`에 포함된 봇 계정 게시물에 채팅 시 1.1초 후 자동 응답합니다:
-
-```javascript
-var SAMPLE_AUTHORS = ['kim_sw', 'inchang_helper', 'park_2023', ...];
-
-if (SAMPLE_AUTHORS.indexOf(p.author) > -1) {
-  setTimeout(async function() {
-    var reply = rs[Math.floor(Math.random() * rs.length)];
-    await sb.from('chat_messages').insert({
-      post_id: id, from_user: p.author, msg_text: reply, msg_time: nt()
-    });
-    // Realtime 구독이 자동으로 화면에 표시
-  }, 1100);
-}
-```
-
-실제 유저가 올린 게시물에는 자동 응답이 없습니다.
+샘플 글쓴이(`samples.json` 의 `authors`)에게 메시지를 보내면 시연용 답이 옵니다.
+`scripted_replies` 에 게시물 제목이 있으면 그 답을 순서대로(다 쓰면 멈춤), 없으면 `random_replies` 중 하나.
+서버는 `backend.py` 의 `sample_reply()`, 데모 모드는 `makeDemoApi()` 의 `send` 가 같은 규칙으로 처리합니다.
 
 ---
 
 ## 11. 유저 프로필
 
-`openProfile(author)` — 특정 닉네임을 가진 유저의 게시물을 `ST.posts`에서 필터링하여 표시합니다. Supabase 추가 요청 없이 이미 로드된 데이터를 사용합니다.
+`openProfile(author)` — 특정 닉네임을 가진 유저의 게시물을 `ST.posts`에서 필터링하여 표시합니다. 서버에 다시 묻지 않고 이미 불러온 데이터를 사용합니다.
 
 ```javascript
 function openProfile(author) {
@@ -525,8 +367,7 @@ var actBtns = isMine
 ```javascript
 async function pickStatus(status) {
   if (status === 'resolved') { openHelperPicker(id); return; }  // 13장 매너온도 흐름
-  p.status = status; p.resolved_with = null;
-  await sb.from('posts').update({ status, resolved_with: null }).eq('id', id);
+  replacePost(await API.setStatus(id, status));   // 서버가 글쓴이인지 확인
   openDet(id);  // 상세 보기 새로고침 (views 중복 카운트 방지됨)
 }
 ```
@@ -596,22 +437,12 @@ async function pickStatus(status) {
 - **채팅 헤더**: 상대 닉네임 옆 온도 칩
 - **메뉴**: 내 매너온도
 
-### `reviews` 테이블
+### 저장 규칙 (`POST api/reviews`)
 
-| 컬럼 | 타입 | 설명 |
-|---|---|---|
-| `id` | bigint (PK, auto) | 평가 ID |
-| `post_id` | bigint | 어떤 글의 거래인지 |
-| `from_user` | text | 평가한 사람 |
-| `to_user` | text | 평가받은 사람 |
-| `good_tags` | text[] | 고른 좋은 항목 |
-| `bad_tags` | text[] | 고른 아쉬운 항목 |
-| `comment` | text | 한 줄 후기 |
-| `returned` | boolean | `to_user`가 물건을 찾아준 사람인지 |
-| `created_at` | timestamptz | 작성 시각 |
-
-`unique (post_id, from_user, to_user)`. 이미 테이블을 만든 프로젝트는 `index.html` 상단 SQL 주석대로 `reviews` 표를 만들고 `alter table posts add column resolved_with text;`를 실행하세요.
+- 해결된 게시물에서 **글쓴이 ↔ 도와준 사람(`resolved_with`)** 끼리만, 서로 한 번씩 남길 수 있습니다.
+- `returned`(받은 사람이 물건을 찾아준 사람인지)는 서버가 정합니다: 분실물이면 도와준 사람, 습득물이면 글쓴이.
+- 도와준 사람 후보는 그 글에 채팅한 사람들입니다 (`GET api/posts/{id}/partners`).
 
 ### 데모 모드
 
-샘플 평가 10개(`SAMPLE_REVIEWS`)가 함께 채워집니다. 해결된 샘플 글 "파란색 나이키 후드 분실"은 데모사용자가 찾아준 것으로 되어 있어서, 그 글 상세에서 바로 평가 흐름을 볼 수 있습니다.
+샘플 평가 10개(`samples.json` 의 `reviews`)가 함께 채워집니다. 해결된 샘플 글 "파란색 나이키 후드 분실"은 데모사용자가 찾아준 것으로 되어 있어서, 그 글 상세에서 바로 평가 흐름을 볼 수 있습니다.

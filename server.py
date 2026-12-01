@@ -1,4 +1,4 @@
-"""찾았대 서버 — index.html 서빙 + 사진 분석 API.
+"""찾았대 서버 — index.html 서빙 + 사진 분석 API + DB API(회원·게시판·채팅, backend.py).
 
 흐름: 입구 검사(크기·형식·호출 횟수) → CLIP 분류(항상, 예비용) → [선택] Cloudflare Workers AI 로
 물건 이름·카테고리·설명 생성 → 검증 → 실패하면 CLIP + 템플릿 문장으로 대체.
@@ -9,6 +9,13 @@
 Workers AI 를 켜려면 서버를 띄우는 셸에 환경변수를 넣는다 (코드·저장소에 키를 넣지 말 것):
     export CF_ACCOUNT_ID=...   export CF_API_TOKEN=...   [export CF_MODEL=@cf/mistralai/mistral-small-3.1-24b-instruct]
 (llama-3.2-11b-vision 은 Meta 라이선스 동의 전에는 403 이 난다.)
+
+보안(입구 검사) — 같은 실습 서버 도메인을 13개 팀이 경로만 다르게 쓰므로 "우리 페이지에서 온 요청"만 받는다:
+    ALLOWED_HOSTS  허용 도메인(쉼표, 기본 ahnbi4.suwon.ac.kr:5400,localhost:6000)
+    APP_PREFIX     Referer 경로 접두어(기본 /$JUPYTERHUB_USER/). 다른 팀 경로에서 온 호출은 403
+    CF_DAILY_CAP   Workers AI 하루 호출 상한(기본 300). 넘으면 CLIP+템플릿으로만 답한다
+    CSP=off        콘텐츠 보안 정책 헤더 끄기(문제 확인용)
+차단 집계는 /api/health 의 guards 에서 본다.
 """
 import base64
 import colorsys
@@ -25,9 +32,12 @@ from pathlib import Path
 
 import torch
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
+from urllib.parse import urlsplit
 from PIL import Image, ImageOps, UnidentifiedImageError
 from transformers import CLIPModel, CLIPProcessor
+
+import backend
 
 BASE = Path(__file__).resolve().parent
 STATIC_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico"}  # 앱이 쓰는 이미지만 내보낸다
@@ -35,6 +45,13 @@ MODEL_ID = "openai/clip-vit-base-patch32"
 MAX_BYTES = 8 * 1024 * 1024  # 업로드 사진 최대 8MB
 RATE_LIMIT, RATE_WINDOW = 20, 60  # IP당 60초에 20회
 CF_TIMEOUT = 10  # Workers AI 응답 대기 상한(초)
+CF_DAILY_CAP = int(os.environ.get("CF_DAILY_CAP", "300"))  # Workers AI 하루 상한(남용·과금 보호)
+ALLOWED_HOSTS = {h.strip() for h in os.environ.get("ALLOWED_HOSTS", "ahnbi4.suwon.ac.kr:5400,localhost:6000,127.0.0.1:6000").split(",") if h.strip()}
+APP_PREFIX = os.environ.get("APP_PREFIX") or (f"/{os.environ['JUPYTERHUB_USER']}/" if os.environ.get("JUPYTERHUB_USER") else "")
+CSP = ("default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; "
+       "script-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net https://dapi.kakao.com https://*.daumcdn.net https://*.kakaocdn.net; "
+       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; "
+       "img-src 'self' data: blob: https:; connect-src 'self' https: wss:; worker-src 'self' blob:")
 Image.MAX_IMAGE_PIXELS = 50_000_000
 
 # 우리 카테고리 -> 세부 사물 (영어 라벨, 한국어 이름). 세부 라벨 확률을 카테고리별로 합산한다.
@@ -58,6 +75,8 @@ OWNER = torch.tensor([i for i, c in enumerate(CATS) for _ in LABELS[c]])
 state = {}
 gpu_lock = threading.Lock()
 hits = defaultdict(deque)  # IP -> 최근 호출 시각
+guards = defaultdict(int)  # 차단·대체 집계 (origin, rate, size, bad_image, cf_cap) — /api/health 에 노출
+cf_day = {"date": "", "n": 0}  # Workers AI 하루 호출 수
 
 
 @asynccontextmanager
@@ -71,11 +90,73 @@ async def lifespan(app):
         tf = model.get_text_features(**tin)
         tf = tf / tf.norm(dim=-1, keepdim=True)
     state.update(model=model, proc=proc, tf=tf, dev=dev, dtype=dtype)
+    backend.init_db()  # SQLite 테이블 준비 + 처음 한 번 샘플 데이터
     yield
     state.clear()
 
 
-app = FastAPI(lifespan=lifespan)
+app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)  # API 문서 자동 노출 끔
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    """모든 응답에 보안 헤더. 클릭재킹(frame-ancestors/X-Frame-Options)·MIME 스니핑·외부 스크립트 삽입(CSP)을 막는다."""
+    if request.url.path.startswith("/api/") and request.url.path != "/api/health":
+        try:
+            check_origin(request)
+        except HTTPException as e:
+            return JSONResponse({"detail": e.detail}, status_code=e.status_code)
+    resp = await call_next(request)
+    h = resp.headers
+    h["X-Content-Type-Options"] = "nosniff"
+    h["X-Frame-Options"] = "DENY"
+    h["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(self), payment=()"
+    if os.environ.get("CSP", "on") != "off":
+        h["Content-Security-Policy"] = CSP
+    if request.url.path.startswith("/api/"):
+        h["Cache-Control"] = "no-store"
+    return resp
+
+
+def client_ip(request: Request):
+    """공개 주소의 프록시가 덮어쓰는 X-Real-IP 를 우선 쓴다. X-Forwarded-For 첫 값은 접속자가 마음대로 넣을 수 있어 호출 제한을 우회당한다."""
+    return ((request.headers.get("x-real-ip") or "").strip()
+            or (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+            or (request.client.host if request.client else "?"))
+
+
+def check_origin(request: Request):
+    """브라우저가 붙이는 Origin/Referer 로 '우리 페이지에서 온 요청'만 받는다.
+    같은 도메인을 여러 팀이 쓰므로 호스트뿐 아니라 경로 접두어(/아이디/)까지 본다. 헤더는 위조할 수 있지만
+    다른 팀 페이지의 스크립트가 우리 API 를 몰래 쓰는 것과 단순 스크립트 호출은 막힌다."""
+    ref = request.headers.get("referer") or ""
+    origin = request.headers.get("origin") or ""
+    src = ref or origin
+    if not src:
+        guards["origin"] += 1
+        raise HTTPException(403, "찾았대 앱 화면에서만 사용할 수 있어요")
+    u = urlsplit(src)
+    if u.netloc not in ALLOWED_HOSTS:
+        guards["origin"] += 1
+        print(f"출처 차단 host={u.netloc} ip={client_ip(request)}")
+        raise HTTPException(403, "허용되지 않은 출처입니다")
+    if APP_PREFIX and ref and not u.path.startswith(APP_PREFIX):
+        guards["origin"] += 1
+        print(f"출처 차단 path={u.path} ip={client_ip(request)}")
+        raise HTTPException(403, "다른 페이지에서는 이 기능을 쓸 수 없어요")
+
+
+def cf_budget_ok():
+    """Workers AI 하루 상한. 날짜가 바뀌면 0부터."""
+    today = time.strftime("%Y-%m-%d")
+    if cf_day["date"] != today:
+        cf_day.update(date=today, n=0)
+    if cf_day["n"] >= CF_DAILY_CAP:
+        guards["cf_cap"] += 1
+        return False
+    cf_day["n"] += 1
+    return True
 
 
 def cf_enabled():
@@ -84,20 +165,24 @@ def cf_enabled():
 
 @app.get("/")
 def index():
-    return FileResponse(BASE / "index.html")
+    return FileResponse(BASE / "index.html", headers={"Cache-Control": "no-cache"})  # 수정이 바로 반영되게(브라우저가 매번 서버에 확인)
 
 
 @app.get("/api/health")
 def health():
-    return {"ok": bool(state), "device": state.get("dev"), "model": MODEL_ID, "workers_ai": cf_enabled()}
+    return {"ok": bool(state), "device": state.get("dev"), "model": MODEL_ID, "workers_ai": cf_enabled(), "mail": backend.mail_provider(),
+            "guards": dict(guards), "cf_today": cf_day["n"], "cf_daily_cap": CF_DAILY_CAP,
+            "allowed_hosts": sorted(ALLOWED_HOSTS), "app_prefix": APP_PREFIX}
 
 
 def check_rate(request: Request):
-    ip = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip() or request.client.host
+    ip = client_ip(request)
     q, now = hits[ip], time.time()
     while q and now - q[0] > RATE_WINDOW:
         q.popleft()
     if len(q) >= RATE_LIMIT:
+        guards["rate"] += 1
+        print(f"호출 제한 ip={ip}")
         raise HTTPException(429, "요청이 너무 많아요. 잠시 후 다시 시도해주세요")
     q.append(now)
 
@@ -210,15 +295,18 @@ def workers_ai(img):
 def analyze(request: Request, file: UploadFile = File(...), kind: str = Form("found")):
     """습득물(found): 카테고리 + 물품명(thing)·대략적 특징(feature) — 설명 문장은 앱이 날짜·시간대·장소와 합쳐 만든다.
     분실물(lost): 카테고리만 (Workers AI 를 호출하지 않는다)."""
+    check_origin(request)
     check_rate(request)
     kind = "lost" if kind == "lost" else "found"
     data = file.file.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
+        guards["size"] += 1
         raise HTTPException(413, "사진이 너무 큽니다 (최대 8MB)")
     try:
         # 휴대폰 사진의 EXIF 회전 정보를 반영해 똑바로 세운다 (앱이 줄여 보내지 못한 원본 대비)
         img = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB")
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
+        guards["bad_image"] += 1
         raise HTTPException(400, "이미지 파일을 읽을 수 없습니다")
 
     clip_cat, conf, obj, scores = clip_classify(img)  # 예비용으로 항상 실행
@@ -230,7 +318,7 @@ def analyze(request: Request, file: UploadFile = File(...), kind: str = Form("fo
         return out
 
     thing, feature, out["source"] = template_thing(clip_cat, conf, obj, dominant_color(img)), "", "template"
-    ai = workers_ai(img)
+    ai = workers_ai(img) if cf_budget_ok() else None
     if ai:
         thing, feature, out["source"] = ai["name"], ai["feature"], "workers-ai"
         if ai["category"]:
@@ -239,6 +327,9 @@ def analyze(request: Request, file: UploadFile = File(...), kind: str = Form("fo
             out["agree"] = not (conf >= 0.8 and clip_cat != ai["category"])
     out.update(thing=thing, feature=feature, name=f"{thing} 습득")
     return out
+
+
+app.include_router(backend.router)  # 맨 아래 정적 파일 라우트보다 먼저 등록돼야 함
 
 
 @app.get("/{path:path}")
