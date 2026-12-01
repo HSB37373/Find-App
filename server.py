@@ -170,7 +170,7 @@ def index():
 
 @app.get("/api/health")
 def health():
-    return {"ok": bool(state), "device": state.get("dev"), "model": MODEL_ID, "workers_ai": cf_enabled(), "mail": "smtp" if backend.smtp_ready() else "log",
+    return {"ok": bool(state), "device": state.get("dev"), "model": MODEL_ID, "workers_ai": cf_enabled(), "mail": backend.mail_provider(),
             "guards": dict(guards), "cf_today": cf_day["n"], "cf_daily_cap": CF_DAILY_CAP,
             "allowed_hosts": sorted(ALLOWED_HOSTS), "app_prefix": APP_PREFIX}
 

@@ -9,7 +9,8 @@ server.py 가 이 라우터를 붙이고, 서버 시작 때 init_db() 를 부른
 인증 메일(SMTP) — 서버를 띄우는 셸에 환경변수로 넣는다 (코드·저장소에 비밀번호를 넣지 말 것):
     export SMTP_HOST=smtp.gmail.com SMTP_PORT=587 SMTP_USER=보내는주소@gmail.com SMTP_PASS=앱비밀번호16자리
     [export SMTP_FROM=보내는주소@gmail.com]
-SMTP 를 설정하지 않으면 메일 대신 서버 로그에 '[인증코드]' 줄로 코드를 적는다.
+인증 메일은 Brevo API(BREVO_API_KEY·BREVO_SENDER_EMAIL, 성후 auth.py 에서 이식) 또는 SMTP 로 보낸다.
+둘 다 없으면 메일 대신 서버 로그에 '[인증코드]' 줄로 코드를 적는다(DEV_SHOW_CODE=1 이면 응답에도 넣음).
 시험용으로 DEV_SHOW_CODE=1 을 주면 (SMTP 미설정일 때만) 앱 화면에도 코드를 보여 준다 — 공개 운영 때는 쓰지 말 것.
 """
 import base64
@@ -22,6 +23,8 @@ import os
 import re
 import secrets
 import smtplib
+import urllib.error
+import urllib.request
 import sqlite3
 import threading
 import time
@@ -56,6 +59,10 @@ CATEGORIES = {"전자기기", "가방/지갑", "카드/신분증", "의류", "�
 CODE_TTL = 10 * 60          # 인증 코드 유효 시간
 CODE_COOLDOWN = 60          # 같은 이메일로 다시 보내기까지
 CODE_MAX_TRIES = 5          # 코드 틀릴 수 있는 횟수
+# 메일 남용 방지(성후 auth.py 기준): 주소당 하루 5통, IP당 시간당 10통, 서버 전체 하루 250통(Brevo 무료 300통 아래)
+PER_EMAIL_DAY = 5
+PER_IP_HOUR = 10
+EMAIL_DAILY_CAP = int(os.environ.get("EMAIL_DAILY_CAP", "250"))
 SESSION_TTL = 30 * 24 * 3600
 MAX_IMG_BYTES = 8 * 1024 * 1024
 IMG_MAX_SIDE = 1600
@@ -224,7 +231,9 @@ def limit(key, n, window, msg="요청이 너무 많아요. 잠시 후 다시 시
 
 
 def client_ip(request: Request):
-    return (request.headers.get("x-forwarded-for") or "").split(",")[0].strip() or request.client.host
+    """프록시가 덮어쓰는 X-Real-IP 우선. X-Forwarded-For 첫 값은 접속자가 넣을 수 있어 제한을 우회당한다(성후)."""
+    return ((request.headers.get("x-real-ip") or "").strip()
+            or (request.headers.get("x-forwarded-for") or "").split(",")[0].strip() or request.client.host)
 
 
 def sha(s):
@@ -277,13 +286,73 @@ def smtp_ready():
     return all(os.environ.get(k) for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS"))
 
 
+def brevo_ready():
+    return all(os.environ.get(k) for k in ("BREVO_API_KEY", "BREVO_SENDER_EMAIL"))
+
+
+def mail_provider():
+    """/api/health 표시용: brevo / smtp / log"""
+    return "brevo" if brevo_ready() else "smtp" if smtp_ready() else "log"
+
+
+_sent_by_email = defaultdict(deque)   # 주소 -> 최근 24시간 발송 시각
+_daily = {"day": "", "n": 0}          # 서버 전체 하루 발송 수
+
+
+def mail_budget(email, request: Request):
+    """발송 전 남용 한도 확인(성후 auth.py 에서 이식). 넘으면 429/503."""
+    limit("mail-ip:" + client_ip(request), PER_IP_HOUR, 3600, "인증 메일 요청이 너무 많아요. 잠시 후 다시 시도해 주세요.")
+    now = time.time()
+    with _hits_lock:
+        log = _sent_by_email[email]
+        while log and now - log[0] > 86400:
+            log.popleft()
+        if len(log) >= PER_EMAIL_DAY:
+            raise err(429, "이 이메일로는 오늘 더 보낼 수 없어요. 내일 다시 시도해 주세요.", "email")
+        today = time.strftime("%Y-%m-%d")
+        if _daily["day"] != today:
+            _daily.update(day=today, n=0)
+        if _daily["n"] >= EMAIL_DAILY_CAP:
+            raise HTTPException(503, "오늘 보낼 수 있는 인증 메일이 모두 소진됐어요. 내일 다시 시도해 주세요.")
+        log.append(now)
+        _daily["n"] += 1
+
+
+def send_code_brevo(email, code):
+    """Brevo 트랜잭션 메일 API (성후 auth.py 의 send_code_mail). 인증번호는 로그에 남기지 않는다."""
+    body = {
+        "sender": {"name": "찾았대", "email": os.environ["BREVO_SENDER_EMAIL"]},
+        "to": [{"email": email}],
+        "subject": "[찾았대] 학교 이메일 인증 코드",
+        "textContent": f"찾았대 인증 코드: {code}\n\n{CODE_TTL // 60}분 안에 앱에 입력해 주세요.\n본인이 가입하지 않았다면 이 메일은 무시하세요.",
+        "htmlContent": "<div style='font-family:sans-serif;font-size:15px;line-height:1.6'>"
+                       "<h2>찾았대 학교 이메일 인증</h2><p>아래 인증 코드를 찾았대 앱에 입력해 주세요.</p>"
+                       f"<p style='font-size:28px;font-weight:700;letter-spacing:6px'>{code}</p>"
+                       f"<p>{CODE_TTL // 60}분 안에 입력해 주세요. 본인이 가입하지 않았다면 이 메일은 무시하세요.</p></div>",
+    }
+    req = urllib.request.Request("https://api.brevo.com/v3/smtp/email", data=json.dumps(body).encode(), method="POST",
+                                 headers={"api-key": os.environ["BREVO_API_KEY"], "Content-Type": "application/json", "Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            r.read()
+    except urllib.error.HTTPError as e:
+        print(f"[auth] Brevo 발송 실패 {e.code}: {e.read()[:300]!r}", flush=True)
+        raise err(502, "인증 메일을 보내지 못했어요. 잠시 후 다시 시도해 주세요.")
+    except OSError as e:
+        print(f"[auth] Brevo 연결 실패: {e!r}", flush=True)
+        raise err(502, "인증 메일을 보내지 못했어요. 잠시 후 다시 시도해 주세요.")
+
+
 def code_hash(email, code):
     return sha(f"{email}:{code}")
 
 
 def send_code(email, code):
+    if brevo_ready():
+        send_code_brevo(email, code)
+        return
     if not smtp_ready():
-        print(f"[인증코드] {email} → {code}  (SMTP 미설정: 메일 대신 로그에 기록)", flush=True)
+        print(f"[인증코드] {email} → {code}  (메일 미설정: 메일 대신 로그에 기록)", flush=True)
         return
     sender = os.environ.get("SMTP_FROM") or os.environ["SMTP_USER"]
     msg = EmailMessage()
@@ -314,7 +383,7 @@ def send_code(email, code):
 
 def code_response(email, code):
     out = {"email": email}
-    if os.environ.get("DEV_SHOW_CODE") == "1" and not smtp_ready():
+    if os.environ.get("DEV_SHOW_CODE") == "1" and mail_provider() == "log":
         out["dev_code"] = code
     return out
 
@@ -377,6 +446,7 @@ def signup(body: SignupIn, request: Request):
             raise err(429, f"{int(CODE_COOLDOWN - (now - pend['sent_at'])) + 1}초 뒤에 다시 시도해 주세요.")
         con.execute("insert or replace into pending_signups(email,student_id,nickname,pw_hash,code_hash,attempts,sent_at,expires_at)"
                     " values(?,?,?,?,?,0,?,?)", (email, sid, nick, hash_pw(pw), code_hash(email, code), now, now + CODE_TTL))
+    mail_budget(email, request)
     send_code(email, code)
     return code_response(email, code)
 
@@ -394,6 +464,7 @@ def resend(body: EmailIn, request: Request):
             raise err(429, f"{int(CODE_COOLDOWN - (now - pend['sent_at'])) + 1}초 뒤에 다시 시도해 주세요.")
         con.execute("update pending_signups set code_hash=?, attempts=0, sent_at=?, expires_at=? where email=?",
                     (code_hash(email, code), now, now + CODE_TTL, email))
+    mail_budget(email, request)
     send_code(email, code)
     return code_response(email, code)
 

@@ -53,6 +53,18 @@ uvicorn server:app --host 0.0.0.0 --port 6000
 회원가입은 학교 이메일(@suwon.ac.kr)로 받은 6자리 코드를 입력해야 끝납니다.
 메일을 보내려면 서버를 띄우는 셸에 SMTP 정보를 환경변수로 넣습니다. **비밀번호를 코드나 깃허브에 넣지 마세요.**
 
+### Brevo API 로 보내는 예 (성후가 세팅한 방식, 권장)
+
+SMTP 계정 없이 HTTP API 로 보냅니다. 무료 하루 300통.
+
+1. https://www.brevo.com 가입 → **Senders** 에서 보내는 주소(예: 팀 Gmail)를 추가하고 메일로 온 인증을 완료
+   - 내 도메인이 없으므로 실제 발신 주소는 `...@brevosend.com` 으로 바뀌어 나갑니다. 스팸함으로 갈 수 있으니 처음에 꼭 테스트하세요.
+2. **SMTP & API › API Keys** 에서 API 키 발급
+3. `.env` 에 `BREVO_API_KEY`, `BREVO_SENDER_EMAIL` 입력 후 서버 실행 → `api/health` 의 `"mail": "brevo"` 이면 설정 완료
+4. 처음 발송 시 "account not activated" 류 오류가 나면 Brevo 계정 활성화(본인 확인)를 먼저 마쳐야 합니다. 오류 내용은 서버 터미널에 `[auth] Brevo 발송 실패 ...` 로 찍힙니다.
+
+남용 방지(서버가 적용): 같은 주소 재발송 60초 간격·하루 5통, IP당 시간당 10통, 서버 전체 하루 250통(`EMAIL_DAILY_CAP`).
+
 ### Gmail 로 보내는 예
 
 1. 발송용 Gmail 계정 → Google 계정 관리 → **보안** → **2단계 인증** 켜기
