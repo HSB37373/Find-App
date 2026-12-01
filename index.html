@@ -6,7 +6,6 @@
   <title>찾았대</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       --navy:#7B5038; --navy2:#6A4228; --gold:#D4922A;
@@ -340,6 +339,11 @@
     .cl-last{font-size:13px;color:#666;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
     .cl-right{text-align:right;flex-shrink:0;}
     .cl-time{font-size:11px;color:#bbb;}
+    .cl-unread{display:inline-block;min-width:18px;margin-top:6px;padding:1px 6px;border-radius:9px;
+               background:#e74c3c;color:#fff;font-size:11px;font-weight:800;text-align:center;}
+    .cl-role{margin-left:6px;padding:1px 6px;border-radius:6px;background:#F5EDE3;color:var(--navy);
+             font-size:10.5px;font-weight:700;vertical-align:1px;}
+    .chat-hint{text-align:center;color:var(--sub);font-size:13px;margin:40px 16px;}
     .hd-chat-btn{position:relative;background:rgba(255,255,255,.18);color:#fff;border:none;
                  padding:5px 10px;border-radius:20px;font-size:15px;cursor:pointer;
                  font-family:inherit;line-height:1;}
@@ -484,8 +488,10 @@
 
     /* ── 인증 화면 ── */
     #auth-scr{position:fixed;inset:0;z-index:10002;background:#E8D5BC;
-              display:flex;justify-content:center;align-items:center;}
-    .auth-card{max-width:380px;width:90%;background:#fff;border-radius:24px;
+              display:flex;justify-content:center;align-items:flex-start;
+              overflow-y:auto;padding:20px 0;}
+    /* margin:auto → 화면보다 짧으면 가운데, 길면 위에서부터 스크롤 */
+    .auth-card{max-width:380px;width:90%;background:#fff;border-radius:24px;margin:auto;flex:none;
                overflow:hidden;box-shadow:0 8px 40px rgba(0,0,0,.18);}
     .auth-hd{background:var(--navy);padding:36px 24px 26px;text-align:center;}
     .auth-logo{width:58px;height:58px;background:#fff;overflow:hidden;border-radius:18px;
@@ -510,6 +516,25 @@
               border-radius:12px;font-size:16px;font-weight:800;cursor:pointer;
               font-family:inherit;margin-top:6px;}
     .auth-btn:active{opacity:.88;}
+    .auth-btn:disabled{opacity:.55;cursor:default;}
+    .afl-sub{font-size:11.5px;font-weight:500;color:var(--sub);margin-left:4px;}
+    .afi-mail{display:flex;align-items:center;gap:8px;}
+    .afi-mail .afi{flex:1;min-width:0;}
+    .afi-dom{font-size:14px;font-weight:700;color:var(--text);white-space:nowrap;}
+    .av-hd{text-align:center;margin-bottom:18px;}
+    .av-ic{width:48px;height:48px;border-radius:50%;background:#F5EDE3;color:var(--navy);
+           display:flex;align-items:center;justify-content:center;font-size:24px;margin:0 auto 10px;}
+    .av-title{font-size:17px;font-weight:800;color:var(--text);}
+    .av-desc{font-size:13px;color:var(--sub);line-height:1.6;margin-top:6px;word-break:keep-all;}
+    .av-desc b{color:var(--text);word-break:break-all;}
+    .av-code{text-align:center;font-size:22px;font-weight:800;letter-spacing:6px;}
+    .av-code::placeholder{font-size:15px;font-weight:500;letter-spacing:0;}
+    .av-links{text-align:center;margin-top:16px;font-size:13px;color:var(--navy);font-weight:700;}
+    .av-links span{cursor:pointer;}
+    .av-links .av-dot{color:#ccc;cursor:default;margin:0 6px;}
+    .av-note{text-align:center;margin-top:10px;font-size:12px;color:var(--sub);}
+    .av-dev{margin-top:12px;padding:8px 10px;border-radius:8px;background:#FFF6E0;color:#8A5A00;
+            font-size:12.5px;font-weight:700;text-align:center;}
     .auth-sw{text-align:center;margin-top:16px;font-size:13px;color:var(--sub);cursor:pointer;}
     .auth-sw span{color:var(--navy);font-weight:700;}
 
@@ -567,16 +592,18 @@
       <!-- 로그인 -->
       <div id="auth-login">
         <div class="afg">
-          <div class="afl">아이디</div>
-          <input class="afi" id="li-id" type="text" placeholder="아이디를 입력하세요" maxlength="20">
+          <div class="afl">학번</div>
+          <input class="afi" id="li-id" type="text" inputmode="numeric" autocomplete="username"
+                 placeholder="학번을 입력하세요" maxlength="12"
+                 oninput="this.value=this.value.replace(/[^0-9]/g,'')">
         </div>
         <div class="afg">
           <div class="afl">비밀번호</div>
-          <input class="afi" id="li-pw" type="password" placeholder="비밀번호"
+          <input class="afi" id="li-pw" type="password" placeholder="비밀번호" autocomplete="current-password"
                  onkeydown="if(event.key==='Enter')doLogin()">
           <div class="auth-err" id="li-err">학번 또는 비밀번호가 올바르지 않습니다.</div>
         </div>
-        <button class="auth-btn" onclick="doLogin()">로그인</button>
+        <button class="auth-btn" id="li-btn" onclick="doLogin()">로그인</button>
         <div class="auth-sw" onclick="switchAuthTab('signup')">
           계정이 없으신가요? <span>회원가입</span>
         </div>
@@ -584,10 +611,20 @@
       <!-- 회원가입 -->
       <div id="auth-signup" style="display:none">
         <div class="afg">
-          <div class="afl">아이디</div>
-          <input class="afi" id="su-id" type="text" placeholder="영문·숫자 조합 4~20자" maxlength="20"
-                 oninput="this.value=this.value.replace(/[^a-zA-Z0-9_]/g,'')">
-          <div class="auth-err" id="su-id-err">이미 사용 중인 아이디입니다.</div>
+          <div class="afl">학번 <span class="afl-sub">로그인 아이디로 쓰여요</span></div>
+          <input class="afi" id="su-id" type="text" inputmode="numeric" placeholder="학번 (숫자만)" maxlength="12"
+                 oninput="this.value=this.value.replace(/[^0-9]/g,'')">
+          <div class="auth-err" id="su-id-err">이미 가입된 학번입니다.</div>
+        </div>
+        <div class="afg">
+          <div class="afl">학교 이메일 <span class="afl-sub">본인 인증 코드를 보내 드려요</span></div>
+          <div class="afi-mail">
+            <input class="afi" id="su-em" type="text" autocomplete="email" autocapitalize="off" spellcheck="false"
+                   placeholder="이메일 아이디" maxlength="64"
+                   oninput="this.value=this.value.replace(/@.*$|\s/g,'')">
+            <span class="afi-dom" id="su-dom">@suwon.ac.kr</span>
+          </div>
+          <div class="auth-err" id="su-em-err">이미 가입된 이메일입니다.</div>
         </div>
         <div class="afg">
           <div class="afl">닉네임</div>
@@ -596,18 +633,41 @@
         </div>
         <div class="afg">
           <div class="afl">비밀번호</div>
-          <input class="afi" id="su-pw" type="password" placeholder="6자 이상" maxlength="30">
+          <input class="afi" id="su-pw" type="password" placeholder="6자 이상" maxlength="72" autocomplete="new-password">
         </div>
         <div class="afg">
           <div class="afl">비밀번호 확인</div>
-          <input class="afi" id="su-pw2" type="password" placeholder="비밀번호를 다시 입력"
-                 onkeydown="if(event.key==='Enter')doSignup()">
+          <input class="afi" id="su-pw2" type="password" placeholder="비밀번호를 다시 입력" maxlength="72"
+                 autocomplete="new-password" onkeydown="if(event.key==='Enter')doSignup()">
           <div class="auth-err" id="su-pw-err">비밀번호가 일치하지 않습니다.</div>
         </div>
-        <button class="auth-btn" onclick="doSignup()">가입하기</button>
+        <button class="auth-btn" id="su-btn" onclick="doSignup()">인증 코드 받기</button>
         <div class="auth-sw" onclick="switchAuthTab('login')">
           이미 계정이 있으신가요? <span>로그인</span>
         </div>
+      </div>
+      <!-- 학교 이메일 인증 -->
+      <div id="auth-verify" style="display:none">
+        <div class="av-hd">
+          <div class="av-ic"><i data-ic="shield"></i></div>
+          <div class="av-title">학교 이메일 인증</div>
+          <div class="av-desc"><b id="av-email"></b>(으)로<br>인증 코드를 보냈어요. 메일에 적힌 숫자를 입력해 주세요.</div>
+        </div>
+        <div class="afg">
+          <input class="afi av-code" id="av-code" type="text" inputmode="numeric" autocomplete="one-time-code"
+                 placeholder="인증 코드" maxlength="10"
+                 oninput="this.value=this.value.replace(/[^0-9]/g,'')"
+                 onkeydown="if(event.key==='Enter')doVerify()">
+          <div class="auth-err" id="av-err">인증 코드가 올바르지 않거나 만료되었습니다.</div>
+        </div>
+        <button class="auth-btn" id="av-btn" onclick="doVerify()">인증하고 가입 완료</button>
+        <div class="av-links">
+          <span onclick="resendCode()">코드 다시 보내기</span>
+          <span class="av-dot">·</span>
+          <span onclick="switchAuthTab('signup')">가입 정보 다시 입력</span>
+        </div>
+        <div class="av-note">메일이 보이지 않으면 스팸함도 확인해 주세요.</div>
+        <div class="av-dev" id="av-dev" hidden></div>
       </div>
     </div>
   </div>
@@ -964,152 +1024,306 @@ var ICONS={"building-2":"<path d=\"M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z\"/>
 function ic(name,cls){return '<svg class="ic'+(cls?' '+cls:'')+'" viewBox="0 0 24 24" aria-hidden="true">'+(ICONS[name]||'')+'</svg>';}
 document.querySelectorAll('i[data-ic]').forEach(function(el){el.outerHTML=ic(el.dataset.ic,el.className);});
 // ══════════════════════════════════════════════════════════
-// Supabase 설정 — 아래 두 값을 본인 프로젝트 값으로 교체하세요
+// 서버 API (server.py + backend.py, SQLite DB)
+// 주소는 상대경로여야 함 (공개 주소의 /<아이디> 접두어는 서버에 전달되지 않음)
+// 데모 모드(?demo=1): 로그인 없이 브라우저 메모리에서만 동작 (새로고침하면 초기화)
 // ══════════════════════════════════════════════════════════
-var SUPABASE_URL  = 'https://xxxxxxxxxxxx.supabase.co';
-var SUPABASE_ANON = 'your-anon-key-here';
-// 데모 모드(?demo=1): 로그인·Supabase 없이 메모리 DB로 화면만 확인 (새로고침하면 초기화)
+var SCHOOL_EMAIL_DOMAIN = 'suwon.ac.kr';   // backend.py 의 SCHOOL_EMAIL_DOMAIN 과 같게
+var SID_RE = /^[0-9]{6,12}$/;               // 학번: 숫자 6~12자리
+var NICK_RE = /^[0-9A-Za-z가-힣_]{2,12}$/;  // 닉네임: 한글·영문·숫자 2~12자
 var DEMO = /[?&]demo=1\b/.test(location.search);
-function makeDemoSb(){
-  var db={users:[],posts:[],chat_messages:[],reviews:[]}, seq=1;
-  function Q(t){this.t=t;this.op='select';this.f=[];this.ord=null;this.want=false;this.one=false;}
-  Q.prototype.select=function(){if(this.op!=='select')this.want=true;return this;};
-  Q.prototype.insert=function(r){this.op='insert';this.rows=[].concat(r);return this;};
-  Q.prototype.update=function(v){this.op='update';this.v=v;return this;};
-  Q.prototype.delete=function(){this.op='delete';return this;};
-  Q.prototype.eq=function(k,v){this.f.push(function(r){return r[k]===v;});return this;};
-  Q.prototype.in=function(k,a){this.f.push(function(r){return a.indexOf(r[k])>-1;});return this;};
-  Q.prototype.order=function(k,o){this.ord=[k,!!(o&&o.ascending===false)];return this;};
-  Q.prototype.maybeSingle=Q.prototype.single=function(){this.one=true;return this;};
-  Q.prototype.then=function(ok,fail){return Promise.resolve(this.run()).then(ok,fail);};
-  Q.prototype.run=function(){
-    var t=db[this.t],f=this.f,m=t.filter(function(r){return f.every(function(x){return x(r);});}),data=null;
-    if(this.op==='insert'){
-      var n=this.rows.map(function(r){
-        var o=Object.assign({id:seq++,created_at:new Date().toISOString()},r);
-        if(t===db.posts&&!o.coords)o.coords={lat:37.21+((o.id%5)-2)*0.003,lng:126.9758+(((o.id*3)%5)-2)*0.003,addr:'데모 위치'};
-        return o;});
-      n.forEach(function(o){t.push(o);});
-      data=this.want?(this.one?n[0]:n):null;
-    }else if(this.op==='update'){m.forEach(function(r){Object.assign(r,this.v);},this);}
-    else if(this.op==='delete'){db[this.t]=t.filter(function(r){return m.indexOf(r)<0;});}
-    else{
-      if(this.ord){var k=this.ord[0],d=this.ord[1]?-1:1;m=m.slice().sort(function(a,b){return a[k]>b[k]?d:a[k]<b[k]?-d:0;});}
-      data=this.one?(m[0]||null):m;
-    }
-    return {data:data,error:null};
-  };
-  var ch={on:function(){return ch;},subscribe:function(){return ch;}};
-  return {from:function(t){return new Q(t);},channel:function(){return ch;},removeChannel:function(){}};
+var TOKEN_KEY = 'findapp_token';
+function getToken(){try{return localStorage.getItem(TOKEN_KEY);}catch(e){return null;}}
+function setToken(t){try{if(t)localStorage.setItem(TOKEN_KEY,t);else localStorage.removeItem(TOKEN_KEY);}catch(e){}}
+
+// 실패하면 {status, msg, field, fields} 를 던진다 (msg 는 그대로 사용자에게 보여 줄 문장)
+async function req(method,path,body){
+  var h={},t=getToken(),r,data=null;
+  if(t)h.Authorization='Bearer '+t;
+  if(body!==undefined)h['Content-Type']='application/json';
+  try{r=await fetch(path,{method:method,headers:h,body:body===undefined?undefined:JSON.stringify(body)});}
+  catch(e){throw {status:0,msg:'서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.'};}
+  try{data=await r.json();}catch(e){}
+  if(!r.ok){
+    var d=data&&data.detail;
+    var err={status:r.status,msg:(d&&d.msg)||(typeof d==='string'?d:'요청을 처리하지 못했어요. ('+r.status+')'),
+             field:d&&d.field,fields:d&&d.fields};
+    if(r.status===401&&path.indexOf('api/auth/')!==0)onAuthLost();
+    throw err;
+  }
+  return data;
 }
-var sb = DEMO ? makeDemoSb() : supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+var serverApi={
+  signup:function(b){return req('POST','api/auth/signup',b);},
+  verify:function(b){return req('POST','api/auth/verify',b);},
+  resend:function(email){return req('POST','api/auth/resend',{email:email});},
+  login:function(b){return req('POST','api/auth/login',b);},
+  me:function(){return req('GET','api/auth/me');},
+  logout:function(){return req('POST','api/auth/logout');},
+  posts:function(){return req('GET','api/posts?univ='+encodeURIComponent(SCHOOL));},
+  createPost:function(b){return req('POST','api/posts',b);},
+  updatePost:function(id,b){return req('PATCH','api/posts/'+id,b);},
+  deletePost:function(id){return req('DELETE','api/posts/'+id);},
+  setStatus:function(id,status,helper){return req('POST','api/posts/'+id+'/status',{status:status,resolved_with:helper||null});},
+  like:function(id){return req('POST','api/posts/'+id+'/like');},
+  view:function(id){return req('POST','api/posts/'+id+'/view');},
+  partners:function(id){return req('GET','api/posts/'+id+'/partners');},
+  reviews:function(){return req('GET','api/reviews');},
+  createReview:function(b){return req('POST','api/reviews',b);},
+  userExists:function(nick){return req('GET','api/users/exists?nickname='+encodeURIComponent(nick)).then(function(r){return r.exists;});},
+  openRoom:function(pid){return req('POST','api/chat/rooms',{post_id:pid});},
+  rooms:function(){return req('GET','api/chat/rooms');},
+  messages:function(rid,after){return req('GET','api/chat/rooms/'+rid+'/messages?after='+(after||0));},
+  send:function(rid,text){return req('POST','api/chat/rooms/'+rid+'/messages',{text:text});},
+  read:function(rid,lastId){return req('POST','api/chat/rooms/'+rid+'/read',{last_id:lastId});},
+  leave:function(rid){return req('POST','api/chat/rooms/'+rid+'/leave');}
+};
 
-/*
-  ── SQL 스키마 (Supabase Dashboard › SQL Editor에서 실행) ──
+// 데모 모드용: serverApi 와 같은 모양의 응답을 브라우저 메모리로 흉내 낸다 (샘플은 서버의 samples.json)
+function makeDemoApi(S){
+  var ME='데모사용자',seq=1,users=[ME].concat(S.authors),posts=[],rooms=[],msgs=[],reviews=[],viewed={};
+  function cp(x){return JSON.parse(JSON.stringify(x));}
+  function iso(d){return (d||new Date()).toISOString();}
+  function ok(x){return Promise.resolve(x===undefined?{ok:true}:cp(x));}
+  function fail(msg,status){return Promise.reject({status:status||400,msg:msg});}
+  function post(id){return posts.find(function(p){return p.id===id;});}
+  function room(id){return rooms.find(function(r){return r.id===id;});}
+  function roomMsgs(r){return msgs.filter(function(m){return m.room===r.id;});}
+  function addMsg(r,from,text,at){var m={id:seq++,room:r.id,from:from,text:text,created_at:iso(at)};msgs.push(m);r.hidden={};return m;}
+  function msgOut(m){return {id:m.id,from:m.from,text:m.text,created_at:m.created_at};}
+  function roomOut(r){
+    var ms=roomMsgs(r),last=ms[ms.length-1],role=r.owner===ME?'owner':'guest';
+    return {id:r.id,post_id:r.post_id,role:role,other:role==='owner'?r.guest:r.owner,last:last?msgOut(last):null,
+            unread:ms.filter(function(m){return m.id>(r.read[ME]||0)&&m.from!==ME;}).length};
+  }
+  function checkPost(b){
+    if(!b.title)return '물품명을 입력해 주세요.';
+    if(b.type==='found'&&!b.coords)return '주운 위치를 지도에 핀으로 찍어 주세요.';
+    return null;
+  }
+  S.posts.forEach(function(p){
+    var o=cp(p);
+    o.id=seq++;o.likes=[];o.univ=SCHOOL;o.desc=o.desc||'';o.img=o.img||null;o.coords=o.coords||null;o.created_at=iso();
+    o.resolved_with=o.resolved_with==='$HELPER'?ME:(o.resolved_with||null);
+    posts.unshift(o);
+  });
+  S.reviews.forEach(function(r){
+    var p=r.post&&posts.find(function(x){return x.title===r.post;});
+    reviews.unshift({id:seq++,post_id:p?p.id:null,from_user:r.from,to_user:r.to==='$HELPER'?ME:r.to,
+      good_tags:r.good||[],bad_tags:r.bad||[],comment:r.comment||null,returned:!!r.returned});
+  });
+  // 해결된 샘플(후드)에 내 채팅 기록을 미리 넣어 매너 평가 흐름을 바로 확인할 수 있게 함
+  var rp=posts.find(function(p){return p.status==='resolved'&&p.resolved_with===ME;});
+  if(rp){
+    var r0={id:seq++,post_id:rp.id,owner:rp.author,guest:ME,read:{},hidden:{}},t0=new Date();
+    rooms.push(r0);t0.setHours(10,2,0,0);
+    addMsg(r0,ME,'후드 제가 주운 것 같아요! 어디로 가져다 드릴까요?',t0);
+    r0.read[ME]=addMsg(r0,rp.author,'감사해요! 학생처에 맡겨주세요 🙏',new Date(t0.getTime()+180000)).id;
+  }
+  return {
+    me:function(){return ok({id:0,nickname:ME});},
+    logout:function(){return ok();},
+    posts:function(){return ok(posts);},
+    createPost:function(b){
+      var e=checkPost(b);if(e)return fail(e);
+      var o=Object.assign(cp(b),{id:seq++,author:ME,status:'active',resolved_with:null,views:0,likes:[],univ:SCHOOL,
+        img:b.img||null,coords:b.coords||null,desc:b.desc||'',created_at:iso()});
+      posts.unshift(o);return ok(o);
+    },
+    updatePost:function(id,b){
+      var p=post(id);if(!p||p.author!==ME)return fail('내 게시물만 바꿀 수 있어요.',403);
+      var e=checkPost(b);if(e)return fail(e);
+      Object.assign(p,cp(b),{img:b.img||null,coords:b.coords||null,desc:b.desc||''});return ok(p);
+    },
+    deletePost:function(id){
+      var p=post(id);if(!p||p.author!==ME)return fail('내 게시물만 지울 수 있어요.',403);
+      var rids=rooms.filter(function(r){return r.post_id===id;}).map(function(r){return r.id;});
+      posts=posts.filter(function(x){return x!==p;});
+      rooms=rooms.filter(function(r){return r.post_id!==id;});
+      msgs=msgs.filter(function(m){return rids.indexOf(m.room)<0;});
+      return ok();
+    },
+    setStatus:function(id,status,helper){
+      var p=post(id);if(!p||p.author!==ME)return fail('내 게시물만 바꿀 수 있어요.',403);
+      if(status==='resolved'&&helper){
+        if(users.indexOf(helper)<0)return fail('가입하지 않은 닉네임이에요.');
+        if(helper===ME)return fail('본인은 고를 수 없어요.');
+      }
+      p.status=status;p.resolved_with=status==='resolved'?(helper||null):null;return ok(p);
+    },
+    like:function(id){
+      var p=post(id);if(!p)return fail('게시물을 찾을 수 없어요.',404);
+      var i=p.likes.indexOf(ME);if(i>-1)p.likes.splice(i,1);else p.likes.push(ME);
+      return ok({likes:p.likes});
+    },
+    view:function(id){
+      var p=post(id);if(!p)return fail('게시물을 찾을 수 없어요.',404);
+      if(!viewed[id]){viewed[id]=1;p.views++;}
+      return ok({views:p.views});
+    },
+    partners:function(id){
+      return ok(rooms.filter(function(r){
+        return r.post_id===id&&roomMsgs(r).some(function(m){return m.from===r.guest;});
+      }).map(function(r){return r.guest;}));
+    },
+    reviews:function(){return ok(reviews);},
+    createReview:function(b){
+      var p=post(b.post_id);
+      if(!p||p.status!=='resolved'||!p.resolved_with)return fail('해결된 거래에만 평가를 남길 수 있어요.');
+      var other=p.author===ME?p.resolved_with:(p.resolved_with===ME?p.author:null);
+      if(!other||other!==b.to_user)return fail('이 거래의 상대에게만 평가를 남길 수 있어요.',403);
+      if(reviews.some(function(r){return r.post_id===p.id&&r.from_user===ME&&r.to_user===b.to_user;}))return fail('이미 평가를 남겼어요.',409);
+      var finder=p.type==='lost'?p.resolved_with:p.author;
+      var r={id:seq++,post_id:p.id,from_user:ME,to_user:b.to_user,good_tags:b.good_tags||[],bad_tags:b.bad_tags||[],
+             comment:b.comment||null,returned:b.to_user===finder};
+      reviews.unshift(r);return ok(r);
+    },
+    userExists:function(nick){return Promise.resolve(users.indexOf(nick)>-1);},
+    openRoom:function(pid){
+      var p=post(pid);if(!p)return fail('게시물을 찾을 수 없어요.',404);
+      if(p.author===ME)return fail('내 게시물에는 채팅할 수 없어요');
+      var r=rooms.find(function(x){return x.post_id===pid&&x.guest===ME;});
+      if(!r){r={id:seq++,post_id:pid,owner:p.author,guest:ME,read:{},hidden:{}};rooms.push(r);}
+      delete r.hidden[ME];return ok(roomOut(r));
+    },
+    rooms:function(){
+      var list=rooms.filter(function(r){return !r.hidden[ME]&&roomMsgs(r).length;}).map(roomOut);
+      list.sort(function(a,b){return b.last.id-a.last.id;});
+      return ok(list);
+    },
+    messages:function(rid,after){
+      var r=room(rid);if(!r)return fail('채팅방을 찾을 수 없어요.',404);
+      return ok(roomMsgs(r).filter(function(m){return m.id>(after||0);}).map(msgOut));
+    },
+    send:function(rid,text){
+      var r=room(rid);if(!r)return fail('채팅방을 찾을 수 없어요.',404);
+      var m=addMsg(r,ME,text);r.read[ME]=m.id;
+      // 샘플 글쓴이는 정해 둔 답(없으면 무작위 답)을 잠시 뒤 보낸다 — backend.py 의 sample_reply 와 같은 규칙
+      if(r.guest===ME&&S.authors.indexOf(r.owner)>-1){
+        var p=post(r.post_id),script=p&&S.scripted_replies[p.title];
+        var n=roomMsgs(r).filter(function(x){return x.from===ME;}).length;
+        var rt=script?script[n-1]:S.random_replies[Math.floor(Math.random()*S.random_replies.length)];
+        if(rt)setTimeout(function(){addMsg(r,r.owner,rt);},1100);
+      }
+      return ok(msgOut(m));
+    },
+    read:function(rid,lastId){var r=room(rid);if(r)r.read[ME]=Math.max(r.read[ME]||0,lastId);return ok();},
+    leave:function(rid){var r=room(rid);if(r)r.hidden[ME]=1;return ok();}
+  };
+}
+var API = DEMO ? null : serverApi;   // 데모는 샘플을 불러온 뒤 makeDemoApi 로 채운다 (맨 아래 초기화)
 
-  create table users (
-    id         bigint generated always as identity primary key,
-    student_id text unique not null,
-    nickname   text unique not null,
-    password   text not null,
-    created_at timestamptz default now()
-  );
-
-  create table posts (
-    id         bigint generated always as identity primary key,
-    type       text not null,
-    title      text not null,
-    category   text not null,
-    location   text not null,
-    date       text not null,
-    author     text not null,
-    desc       text,
-    status     text default 'active',
-    likes      text[] default '{}',
-    views      integer default 0,
-    img        text,
-    coords     jsonb,
-    univ       text not null,
-    resolved_with text,          -- 해결을 도와준 상대 닉네임 (매너온도)
-    created_at timestamptz default now()
-  );
-
-  create table chat_messages (
-    id         bigint generated always as identity primary key,
-    post_id    bigint not null,
-    from_user  text not null,
-    msg_text   text not null,
-    msg_time   text not null,
-    created_at timestamptz default now()
-  );
-
-  -- 매너 평가: 해결된 게시물에서 서로 남기는 평가. 매너온도는 이 표로 계산 (따로 저장하지 않음)
-  create table reviews (
-    id         bigint generated always as identity primary key,
-    post_id    bigint,
-    from_user  text not null,
-    to_user    text not null,
-    good_tags  text[] default '{}',
-    bad_tags   text[] default '{}',
-    comment    text,
-    returned   boolean default false,   -- to_user 가 물건을 찾아준 사람인지
-    created_at timestamptz default now(),
-    unique (post_id, from_user, to_user)
-  );
-
-  alter table users         disable row level security;
-  alter table posts         disable row level security;
-  alter table chat_messages disable row level security;
-  alter table reviews       disable row level security;
-
-  -- 이미 posts 테이블을 만든 경우에는 컬럼만 추가:
-  --   alter table posts add column resolved_with text;
-
-  -- Realtime 활성화:
-  -- Dashboard › Database › Replication › Source 탭에서 chat_messages 테이블 토글 ON
-*/
-
-// ── 상태 ──
-function getSession(){return JSON.parse(localStorage.getItem('cjd2_session')||'null');}
+// ── 로그인 · 회원가입 (학번 로그인 + 학교 이메일 인증 코드 → backend.py) ──
+var _pendingEmail='';   // 인증 코드를 보낸 이메일
 
 function switchAuthTab(t){
   document.getElementById('auth-login').style.display=t==='login'?'block':'none';
   document.getElementById('auth-signup').style.display=t==='signup'?'block':'none';
+  document.getElementById('auth-verify').style.display=t==='verify'?'block':'none';
   document.getElementById('atab-login').classList.toggle('on',t==='login');
-  document.getElementById('atab-signup').classList.toggle('on',t==='signup');
-  document.querySelectorAll('.auth-err').forEach(function(e){e.classList.remove('on');});
+  document.getElementById('atab-signup').classList.toggle('on',t!=='login');
+  clearAuthErr();
+}
+function clearAuthErr(){document.querySelectorAll('.auth-err').forEach(function(e){e.classList.remove('on');});}
+function authErr(id,msg){var e=document.getElementById(id);e.textContent=msg;e.classList.add('on');}
+function setBusy(id,on){
+  var b=document.getElementById(id);
+  if(on){b.dataset.label=b.textContent;b.textContent='잠시만요…';b.disabled=true;}
+  else{if(b.dataset.label)b.textContent=b.dataset.label;b.disabled=false;}
+}
+function demoAuth(){
+  if(!DEMO)return false;
+  toast('데모 모드에서는 가입·로그인 없이 둘러볼 수 있어요');afterAuth('데모사용자');return true;
+}
+var FIELD_ERR={sid:'su-id-err',email:'su-em-err',nick:'su-nm-err',pw:'su-pw-err'};
+var TAKEN_MSG={sid:'이미 가입된 학번입니다. 로그인해 주세요.',email:'이미 가입된 이메일입니다.',nick:'이미 사용 중인 닉네임입니다.'};
+function showSignupErr(e){
+  if(e.fields&&e.fields.length){e.fields.forEach(function(f){if(FIELD_ERR[f])authErr(FIELD_ERR[f],TAKEN_MSG[f]);});return;}
+  authErr(FIELD_ERR[e.field]||'su-pw-err',e.msg);
 }
 
 async function doLogin(){
+  clearAuthErr();
+  if(demoAuth())return;
   var sid=document.getElementById('li-id').value.trim();
   var pw=document.getElementById('li-pw').value;
-  var err=document.getElementById('li-err');
-  err.classList.remove('on');
-  var res=await sb.from('users').select('*').eq('student_id',sid).eq('password',pw).maybeSingle();
-  if(!res.data){err.classList.add('on');return;}
-  localStorage.setItem('cjd2_session',JSON.stringify({studentId:res.data.student_id,nickname:res.data.nickname}));
-  afterAuth(res.data.nickname);
+  if(!SID_RE.test(sid)||!pw){authErr('li-err','학번과 비밀번호를 입력해 주세요.');return;}
+  setBusy('li-btn',true);
+  try{
+    var r=await API.login({student_id:sid,password:pw});
+    setToken(r.token);
+    afterAuth(r.user.nickname);
+  }catch(e){authErr('li-err',e.msg);}
+  finally{setBusy('li-btn',false);}
 }
 
 async function doSignup(){
+  clearAuthErr();
+  if(demoAuth())return;
   var sid=document.getElementById('su-id').value.trim();
+  var local=document.getElementById('su-em').value.trim().toLowerCase();
   var nm=document.getElementById('su-nm').value.trim();
   var pw=document.getElementById('su-pw').value;
   var pw2=document.getElementById('su-pw2').value;
-  document.querySelectorAll('.auth-err').forEach(function(e){e.classList.remove('on');});
-  if(!sid||!nm){toast('모든 필드를 입력해주세요');return;}
-  if(sid.length<4||!/^[a-zA-Z0-9_]+$/.test(sid)){toast('아이디는 영문·숫자·_로 4자 이상 입력해주세요');return;}
-  if(nm.length<2){toast('닉네임은 2자 이상이어야 해요');return;}
-  if(pw.length<6){toast('비밀번호는 6자 이상이어야 해요');return;}
-  if(pw!==pw2){document.getElementById('su-pw-err').classList.add('on');return;}
-  var eid=await sb.from('users').select('id').eq('student_id',sid).maybeSingle();
-  if(eid.data){document.getElementById('su-id-err').classList.add('on');return;}
-  var enm=await sb.from('users').select('id').eq('nickname',nm).maybeSingle();
-  if(enm.data){document.getElementById('su-nm-err').classList.add('on');return;}
-  var ins=await sb.from('users').insert({student_id:sid,nickname:nm,password:pw});
-  if(ins.error){toast('가입 중 오류가 발생했습니다');return;}
-  localStorage.setItem('cjd2_session',JSON.stringify({studentId:sid,nickname:nm}));
-  afterAuth(nm);
+  if(!SID_RE.test(sid)){authErr('su-id-err','학번을 숫자로 정확히 입력해 주세요.');return;}
+  if(!/^[a-z0-9._%+-]+$/.test(local)){authErr('su-em-err','학교 이메일의 @ 앞부분을 입력해 주세요.');return;}
+  if(!NICK_RE.test(nm)){authErr('su-nm-err','닉네임은 한글·영문·숫자 2~12자로 정해 주세요.');return;}
+  if(pw.length<6){authErr('su-pw-err','비밀번호는 6자 이상이어야 해요.');return;}
+  if(pw!==pw2){authErr('su-pw-err','비밀번호가 일치하지 않습니다.');return;}
+  setBusy('su-btn',true);
+  try{
+    var r=await API.signup({student_id:sid,email:local+'@'+SCHOOL_EMAIL_DOMAIN,nickname:nm,password:pw});
+    showVerify(r.email,r.dev_code);
+  }catch(e){showSignupErr(e);}
+  finally{setBusy('su-btn',false);}
+}
+
+function showVerify(email,devCode){
+  _pendingEmail=email;
+  document.getElementById('av-email').textContent=email;
+  document.getElementById('av-code').value='';
+  switchAuthTab('verify');
+  showDevCode(devCode);
+  document.getElementById('av-code').focus();
+}
+// 메일 서버(SMTP)를 아직 설정하지 않은 시험 모드에서만 서버가 코드를 같이 보내 준다
+function showDevCode(code){
+  var el=document.getElementById('av-dev');
+  el.hidden=!code;
+  el.textContent=code?'시험 모드(메일 서버 미설정): 인증 코드 '+code:'';
+}
+
+async function doVerify(){
+  clearAuthErr();
+  var code=document.getElementById('av-code').value.trim();
+  if(code.length!==6){authErr('av-err','메일로 받은 6자리 인증 코드를 입력해 주세요.');return;}
+  setBusy('av-btn',true);
+  try{
+    var r=await API.verify({email:_pendingEmail,code:code});
+    setToken(r.token);
+    afterAuth(r.user.nickname);
+    toast('가입이 완료되었어요. 환영해요!');
+  }catch(e){
+    if(e.fields){switchAuthTab('signup');showSignupErr(e);toast(e.msg);return;}
+    authErr('av-err',e.msg);
+  }finally{setBusy('av-btn',false);}
+}
+
+async function resendCode(){
+  clearAuthErr();
+  if(!_pendingEmail){switchAuthTab('signup');return;}
+  try{
+    var r=await API.resend(_pendingEmail);
+    showDevCode(r.dev_code);
+    toast('인증 코드를 다시 보냈어요');
+  }catch(e){authErr('av-err',e.msg);}
+}
+
+// 로그인 토큰이 만료됐거나 무효가 된 경우
+function onAuthLost(){
+  if(!ST.me)return;
+  toast('로그인이 풀렸어요. 다시 로그인해 주세요');
+  doLogout();
 }
 
 async function afterAuth(nickname){
@@ -1119,11 +1333,13 @@ async function afterAuth(nickname){
   await selectUniv(SCHOOL);
 }
 
-function doLogout(){
-  localStorage.removeItem('cjd2_session');
-  ST.me=''; ST.posts=[]; ST.chats={}; ST.univ='';
+async function doLogout(){
+  if(!DEMO&&getToken()){try{await API.logout();}catch(e){}}
+  setToken(null);
+  stopChatPoll();stopRoomPoll();
+  ST.me=''; ST.posts=[]; ST.rooms={}; ST.roomList=[]; ST.univ='';
   _viewedPosts.clear();
-  if(_chatChannel){sb.removeChannel(_chatChannel);_chatChannel=null;}
+  ['chat-scr','chatlist-scr','profile-scr','det-ov','menu-ov'].forEach(function(id){document.getElementById(id).classList.remove('on');});
   document.getElementById('app').style.display='none';
   document.getElementById('univ-scr').style.display='none';
   document.getElementById('auth-scr').style.display='flex';
@@ -1131,39 +1347,12 @@ function doLogout(){
   document.getElementById('li-id').value='';
   document.getElementById('li-pw').value='';
 }
-
 var CE={'전자기기':'smartphone','가방/지갑':'wallet','카드/신분증':'credit-card','의류':'shirt','문구류':'pencil','스포츠용품':'dumbbell','기타':'package'};
-var ST={posts:[],me:'',tab:'all',sf:'active',cf:'',q:'',regType:'lost',photoUrl:null,chats:{},univ:'',editId:null,statusPickId:null,mapCoords:null,
+var ST={posts:[],me:'',tab:'all',sf:'active',cf:'',q:'',regType:'lost',photoUrl:null,rooms:{},roomList:[],univ:'',editId:null,statusPickId:null,mapCoords:null,
         reviews:[],helperPickId:null,rev:null};
 var _viewedPosts=new Set();
-var _chatChannel=null;
-var SAMPLE_AUTHORS=['kim_sw','inchang_helper','park_2023','lee_campus','choi_yun','shin_helper','jung_h'];
-// 해결된 샘플 게시물(후드)을 찾아준 사람 — 데모에서는 데모사용자가 직접 평가 흐름을 볼 수 있게 본인으로
-var SAMPLE_HELPER=DEMO?'데모사용자':'shin_helper';
-var SAMPLE_REVIEWS=[
-  {from:'choi_yun',to:SAMPLE_HELPER,post:'파란색 나이키 후드 분실',returned:true,
-   good:['답장이 빨라요','물건을 깨끗하게 보관해줬어요','친절하고 매너가 좋아요'],comment:'라커룸에 두고 간 후드 찾아주셔서 정말 감사해요!'},
-  {from:'kim_sw',to:'inchang_helper',returned:true,good:['답장이 빨라요','약속 시간을 잘 지켜요','친절하고 매너가 좋아요'],comment:'도서관 앞에서 바로 건네주셨어요 👍'},
-  {from:'park_2023',to:'inchang_helper',returned:true,good:['약속 시간을 잘 지켜요','물건을 깨끗하게 보관해줬어요']},
-  {from:'lee_campus',to:'inchang_helper',returned:true,good:['답장이 빨라요','약속 시간을 잘 지켜요','물건을 깨끗하게 보관해줬어요','위치를 정확히 알려줬어요'],comment:'공학관 키링 주인이에요. 감사합니다!'},
-  {from:'jung_h',to:'inchang_helper',returned:true,good:['친절하고 매너가 좋아요','답장이 빨라요']},
-  {from:'kim_sw',to:'shin_helper',returned:true,good:['위치를 정확히 알려줬어요','답장이 빨라요']},
-  {from:'park_2023',to:'shin_helper',returned:true,good:['친절하고 매너가 좋아요','약속 시간을 잘 지켜요'],comment:'학생증 찾아주셔서 감사해요 🙏'},
-  {from:'inchang_helper',to:'lee_campus',good:['답장이 빨라요','친절하고 매너가 좋아요']},
-  {from:'inchang_helper',to:'kim_sw',good:['약속 시간을 잘 지켜요']},
-  {from:'shin_helper',to:'jung_h',bad:['약속을 지키지 않았어요']},
-];
-
-var SAMPLE=[
-  {type:'lost',title:'검정 에어팟 케이스 분실',category:'전자기기',location:'중앙도서관 3층 열람실',date:'2026-06-10',author:'kim_sw',desc:'자리 옮기다 잃어버렸어요. 흰색 스티커가 붙은 검정 에어팟 케이스입니다.',status:'active',likes:[],views:47,img:'images/airpods-case.jpg',coords:null},
-  {type:'found',title:'바나나 인형 키링 습득',category:'기타',location:'공학관 엘리베이터 앞',date:'2026-05-11',author:'inchang_helper',desc:'공학관 1층 엘리베이터 앞에서 발견했습니다. 노란 얼굴에 하얀 눈썹이 특징입니다.',status:'active',likes:[],views:310,img:'images/banana-keyring.jpg',coords:{lat:37.2112,lng:126.9742,addr:'수원대학교 공학관',detail:'1층 엘리베이터 앞'}},
-  {type:'lost',title:'학생증 분실 (홍길동)',category:'카드/신분증',location:'학생식당 1층',date:'2026-06-08',author:'park_2023',desc:'점심 먹고 학생증이 없어졌어요. 발견하시면 연락 주세요.',status:'active',likes:[],views:22,img:'images/student-id.jpg',coords:null},
-  {type:'found',title:'검정 우산 습득',category:'기타',location:'본관 1층 우산꽂이 옆',date:'2026-06-12',author:'lee_campus',desc:'본관 1층 입구 검정 우산. 손잡이에 노란 고무줄이 묶여 있어요.',status:'active',likes:[],views:88,img:'images/umbrella.jpg',coords:{lat:37.2098,lng:126.9770,addr:'수원대학교 본관',detail:'1층 우산꽂이 옆'}},
-  {type:'lost',title:'파란색 나이키 후드 분실',category:'의류',location:'체육관 라커룸',date:'2026-06-05',author:'choi_yun',desc:'파란색 나이키 후드 왼쪽 소매 안쪽에 볼펜 자국 있어요.',status:'resolved',likes:[],views:15,img:'images/blue-hoodie.jpg',coords:null,resolved_with:SAMPLE_HELPER},
-  {type:'found',title:'갤럭시 버즈',category:'전자기기',location:'소프트웨어관 302호',date:'2026-06-13',author:'shin_helper',desc:'의자 아래에서 갤럭시 이어버즈 베이지색 케이스를 발견했습니다.',status:'active',likes:[],views:134,img:'images/galaxy-buds.jpg',coords:{lat:37.2086,lng:126.9778,addr:'수원대학교 소프트웨어관',detail:'302호'}},
-  {type:'lost',title:'연두색 텀블러 분실',category:'기타',location:'글경708호',date:'2026-06-14',author:'jung_h',desc:'테이블에 연두색 텀블러를 두고 왔습니다. 안쪽에 흠집이 있어요.',status:'active',likes:[],views:31,img:'images/tumbler.jpg',coords:null},
-];
-
+var _chatPoll=null,_roomPoll=null;   // 채팅 화면 새 메시지 확인 · 채팅 목록(안 읽은 수) 확인 타이머
+// 샘플 게시물·리뷰·자동 답장은 samples.json (서버가 DB에 한 번 넣고, 데모 모드는 api/samples 로 읽음)
 // ── 대학 목록 ──
 var UNIVS={
   seoul:[
@@ -1292,26 +1481,13 @@ function changeUniv(){}
 
 // ── 데이터 (Supabase) ──
 async function initData(){
-  var res=await sb.from('posts').select('*').eq('univ',ST.univ).order('id',{ascending:false});
-  if(res.error){toast('데이터를 불러올 수 없습니다');return;}
-  if(!res.data||!res.data.length){
-    var seeds=SAMPLE.map(function(p){
-      return {type:p.type,title:p.title,category:p.category,location:p.location,
-              date:p.date,author:p.author,desc:p.desc,status:p.status,
-              likes:[],views:p.views,img:p.img||null,coords:p.coords||null,univ:ST.univ,
-              resolved_with:p.resolved_with||null};
-    });
-    var ins=await sb.from('posts').insert(seeds).select();
-    ST.posts=ins.data||[];
-    await seedReviews();
-    if(DEMO)await seedDemoChat();
-  } else {
-    ST.posts=res.data;
-  }
-  await loadReviews();
-  await loadMyChats();
+  try{
+    var r=await Promise.all([API.posts(),API.reviews()]);
+    ST.posts=r[0];ST.reviews=r[1];
+  }catch(e){if(e.status!==401)toast(e.msg||'데이터를 불러올 수 없습니다');return;}
+  await refreshRooms();
+  startRoomPoll();
 }
-
 // ── 매너온도 ──
 // 처음 36.5°C, 받은 평가(reviews)로만 계산. 좋은 항목 +0.1, 아쉬운 항목 −0.3, 물건을 찾아줬고 아쉬운 점이 없으면 +0.5
 var MANNER={base:36.5,good:0.1,bad:0.3,returned:0.5,min:0,max:99};
@@ -1322,17 +1498,9 @@ var TIERS=[[80,'🌋','찾았대 용광로'],[65,'☀️','걸어다니는 햇�
            [42,'🧤','손난로 같은 사람'],[38,'☕','따뜻한 선배'],[36.5,'🌱','갓 입학한 새내기']];
 
 async function loadReviews(){
-  var res=await sb.from('reviews').select('*').order('id',{ascending:false});
-  ST.reviews=res.error?[]:(res.data||[]); // reviews 테이블이 아직 없어도 앱은 그대로 동작
+  try{ST.reviews=await API.reviews();}catch(e){}
 }
-async function seedReviews(){
-  var rows=SAMPLE_REVIEWS.map(function(r){
-    var p=r.post&&ST.posts.find(function(x){return x.title===r.post;});
-    return {post_id:p?p.id:null,from_user:r.from,to_user:r.to,good_tags:r.good||[],bad_tags:r.bad||[],
-            comment:r.comment||null,returned:!!r.returned};
-  });
-  await sb.from('reviews').insert(rows);
-}
+
 function mannerOf(nick){
   var rs=ST.reviews.filter(function(r){return r.to_user===nick;});
   var t=MANNER.base,finds=0,good={},bad={};
@@ -1399,11 +1567,8 @@ async function openHelperPicker(id){
   ST.helperPickId=id;
   var p=ST.posts.find(function(x){return x.id===id;});if(!p)return;
   document.getElementById('helper-inp').value='';
-  var res=await sb.from('chat_messages').select('from_user').eq('post_id',id);
-  var seen={},nms=[];
-  (res.data||[]).forEach(function(m){
-    if(m.from_user!==p.author&&!seen[m.from_user]){seen[m.from_user]=1;nms.push(m.from_user);}
-  });
+  var nms=[];
+  try{nms=await API.partners(id);}catch(e){}
   document.getElementById('helper-list').innerHTML=nms.length
     ?nms.map(function(n){
         return '<div class="spick-opt" data-nm="'+esc(n)+'" onclick="resolveWith(ST.helperPickId,this.dataset.nm)">'+ic('message-circle')+' @'+esc(n)+tempChip(n)+'</div>';
@@ -1416,21 +1581,24 @@ async function confirmHelperInput(){
   var nm=document.getElementById('helper-inp').value.trim().replace(/^@/,'');
   if(!nm){toast('닉네임을 입력해주세요');return;}
   if(nm===ST.me){toast('본인은 고를 수 없어요');return;}
-  var ok=SAMPLE_AUTHORS.indexOf(nm)>-1;
-  if(!ok){var r=await sb.from('users').select('id').eq('nickname',nm).maybeSingle();ok=!!r.data;}
+  var ok=false;
+  try{ok=await API.userExists(nm);}catch(e){toast(e.msg);return;}
   if(!ok){toast('가입하지 않은 닉네임이에요');return;}
   resolveWith(ST.helperPickId,nm);
 }
 async function resolveWith(id,nick){
   closeHelperPicker();
-  var p=ST.posts.find(function(x){return x.id===id;});if(!p)return;
-  p.status='resolved';p.resolved_with=nick||null;
-  await sb.from('posts').update({status:'resolved',resolved_with:p.resolved_with}).eq('id',id);
+  try{replacePost(await API.setStatus(id,'resolved',nick));}catch(e){toast(e.msg);return;}
   await openDet(id);
   toast('해결됨으로 변경됐습니다');
   if(nick&&!hasReviewed(id,ST.me,nick))openReview(id,nick);
 }
-
+// 서버가 돌려준 게시물로 목록의 같은 게시물을 바꾼다
+function replacePost(np){
+  var i=ST.posts.findIndex(function(x){return x.id===np.id;});
+  if(i>-1)ST.posts[i]=np;else ST.posts.unshift(np);
+  return np;
+}
 function openReview(pid,to){
   ST.rev={pid:pid,to:to,side:null,tags:[],cmt:''};
   renderReview();
@@ -1470,48 +1638,30 @@ async function submitReview(){
   if(!R.tags.length){toast('항목을 하나 이상 골라주세요');return;}
   var p=ST.posts.find(function(x){return x.id===R.pid;});if(!p)return;
   if(hasReviewed(p.id,ST.me,R.to)){closeReview();toast('이미 평가를 남겼어요');return;}
-  var finder=p.type==='lost'?p.resolved_with:p.author; // 분실물이면 도와준 사람, 습득물이면 글쓴이가 찾아준 사람
   var cmt=document.getElementById('rev-cmt').value.trim();
-  var row={post_id:p.id,from_user:ST.me,to_user:R.to,
-           good_tags:R.side==='good'?R.tags:[],bad_tags:R.side==='bad'?R.tags:[],
-           comment:cmt||null,returned:R.to===finder};
-  var ins=await sb.from('reviews').insert(row).select().single();
-  if(ins.error){toast('평가를 저장하지 못했어요');return;}
-  ST.reviews.unshift(ins.data);
+  var saved;
+  try{
+    // '물건을 찾아준 사람' 여부(returned)는 서버가 정한다
+    saved=await API.createReview({post_id:p.id,to_user:R.to,good_tags:R.side==='good'?R.tags:[],
+                                  bad_tags:R.side==='bad'?R.tags:[],comment:cmt||null});
+  }catch(e){if(e.status===409)closeReview();toast(e.msg);return;}
+  ST.reviews.unshift(saved);
   closeReview();
   toast('@'+R.to+' 님에게 매너 평가를 보냈어요');
   if(document.getElementById('det-ov').classList.contains('on'))openDet(p.id);
 }
 
-// 데모 전용: 해결된 샘플 게시물에 내 채팅 기록을 미리 넣어 매너 평가 흐름을 바로 확인할 수 있게 함
-async function seedDemoChat(){
-  var rp=ST.posts.find(function(x){return x.status==='resolved'&&SAMPLE_AUTHORS.indexOf(x.author)>-1;});
-  if(!rp)return;
-  await sb.from('chat_messages').insert([
-    {post_id:rp.id,from_user:ST.me,msg_text:'후드 제가 주운 것 같아요! 어디로 가져다 드릴까요?',msg_time:'10:02'},
-    {post_id:rp.id,from_user:rp.author,msg_text:'감사해요! 학생처에 맡겨주세요 🙏',msg_time:'10:05'}
-  ]);
-  trackChat(rp.id);
-}
 
-async function loadMyChats(){
-  var key='cjd2_my_chats_'+ST.univ;
-  var myPids=JSON.parse(localStorage.getItem(key)||'[]');
-  if(!myPids.length)return;
-  var res=await sb.from('chat_messages').select('*').in('post_id',myPids).order('created_at');
-  ST.chats={};
-  (res.data||[]).forEach(function(m){
-    if(!ST.chats[m.post_id])ST.chats[m.post_id]=[];
-    ST.chats[m.post_id].push({from:m.from_user,text:m.msg_text,time:m.msg_time,id:m.id});
-  });
+// 내 채팅방 목록 (내가 글쓴이거나 문의한 사람인 방) → 채팅 목록 · 안 읽은 메시지 배지
+async function refreshRooms(){
+  try{ST.roomList=await API.rooms();}catch(e){return;}
+  updateChatCnt();
+  if(document.getElementById('chatlist-scr').classList.contains('on'))renderChatList();
 }
-
-function trackChat(pid){
-  var key='cjd2_my_chats_'+ST.univ;
-  var list=JSON.parse(localStorage.getItem(key)||'[]');
-  if(list.indexOf(pid)<0){list.push(pid);localStorage.setItem(key,JSON.stringify(list));}
-}
-
+function startRoomPoll(){stopRoomPoll();_roomPoll=setInterval(function(){if(ST.me&&!document.hidden)refreshRooms();},15000);}
+function stopRoomPoll(){if(_roomPoll){clearInterval(_roomPoll);_roomPoll=null;}}
+// 이 게시물에 내가 문의한 방이 있는지
+function myGuestRoom(pid){return (ST.roomList||[]).some(function(r){return r.post_id===pid&&r.role==='guest';});}
 // ── 필터 ──
 function getFeed(){
   var ps=ST.posts.slice().sort(function(a,b){return b.id-a.id;});
@@ -1555,10 +1705,10 @@ function render(){
     return '<div class="card" onclick="openDet('+p.id+')">'
       +'<div class="card-img">'+imgH+(p.img?'':ce)+'</div>'
       +'<div class="card-body">'
-        +'<div class="badges"><span class="badge '+tc+'">'+tl+'</span><span class="badge b-cat">'+ce+' '+p.category+'</span>'+chip(p)+'</div>'
-        +'<div class="card-title">'+p.title+'</div>'
-        +'<div class="card-meta"><span class="author-link" onclick="event.stopPropagation();openProfile(\''+p.author+'\')">@'+p.author+'</span>'+tierBadge(p.author)+'<span class="mi">'+ic('map-pin')+p.location+'</span><span class="mi">'+ic('calendar')+fd(p.date)+'</span></div>'
-        +'<div class="card-desc">'+(p.desc||'')+'</div>'
+        +'<div class="badges"><span class="badge '+tc+'">'+tl+'</span><span class="badge b-cat">'+ce+' '+esc(p.category)+'</span>'+chip(p)+'</div>'
+        +'<div class="card-title">'+esc(p.title)+'</div>'
+        +'<div class="card-meta"><span class="author-link" data-nm="'+esc(p.author)+'" onclick="event.stopPropagation();openProfile(this.dataset.nm)">@'+esc(p.author)+'</span>'+tierBadge(p.author)+'<span class="mi">'+ic('map-pin')+esc(p.location)+'</span><span class="mi">'+ic('calendar')+fd(p.date)+'</span></div>'
+        +'<div class="card-desc">'+esc(p.desc)+'</div>'
       +'</div>'
       +'<div class="card-foot">'
         +'<span class="ft-item'+(liked?' liked':'')+'" onclick="event.stopPropagation();like('+p.id+')">'+lk+' '+likes.length+'</span>'
@@ -1601,21 +1751,15 @@ function setCat(v){ST.cf=v;render();}
 function setQ(v){ST.q=v;render();}
 async function like(id){
   var p=ST.posts.find(function(x){return x.id===id;});if(!p)return;
-  var likes=Array.isArray(p.likes)?p.likes.slice():[];
-  var idx=likes.indexOf(ST.me);
-  if(idx>-1)likes.splice(idx,1); else likes.push(ST.me);
-  p.likes=likes;
-  await sb.from('posts').update({likes:likes}).eq('id',id);
+  try{p.likes=(await API.like(id)).likes;}catch(e){toast(e.msg);return;}
   render();
 }
-
 // ── 상세 ──
 async function openDet(id){
   var p=ST.posts.find(function(x){return x.id===id;});if(!p)return;
   if(!_viewedPosts.has(id)){
     _viewedPosts.add(id);
-    p.views++;
-    await sb.from('posts').update({views:p.views}).eq('id',id);
+    try{p.views=(await API.view(id)).views;}catch(e){}   // 서버는 한 사람당 한 번만 올린다
   }
   var ce=ic(CE[p.category]||'package');
   var isMine=p.author===ST.me;
@@ -1638,11 +1782,11 @@ async function openDet(id){
     '<div class="det-img'+(p.img?' has-ph':'')+'">'+imgH+(p.img?'':ce)+'</div>'
     +'<div class="det-body">'
       +'<div class="badges"><span class="badge '+(p.type==='lost'?'b-lost':'b-found')+'">'+(p.type==='lost'?'분실물':'습득물')+'</span>'
-        +'<span class="badge b-cat">'+ce+' '+p.category+'</span>'+chip(p)+'</div>'
-      +'<div class="det-title">'+p.title+'</div>'
-      +'<div class="det-meta">'+ic('user')+' <span class="author-link" onclick="openProfile(\''+p.author+'\')">@'+p.author+'</span>'+tempChip(p.author)+tierBadge(p.author)+'<span class="mi">'+ic('calendar')+fd(p.date)+'</span><span class="mi">'+ic('eye')+p.views+'회</span></div>'
-      +(p.desc?'<div class="det-desc">'+p.desc+'</div>':'')
-      +'<div class="ibox loc">'+ic('map-pin')+' '+locLbl+': <strong>'+p.location+'</strong></div>'
+        +'<span class="badge b-cat">'+ce+' '+esc(p.category)+'</span>'+chip(p)+'</div>'
+      +'<div class="det-title">'+esc(p.title)+'</div>'
+      +'<div class="det-meta">'+ic('user')+' <span class="author-link" data-nm="'+esc(p.author)+'" onclick="openProfile(this.dataset.nm)">@'+esc(p.author)+'</span>'+tempChip(p.author)+tierBadge(p.author)+'<span class="mi">'+ic('calendar')+fd(p.date)+'</span><span class="mi">'+ic('eye')+p.views+'회</span></div>'
+      +(p.desc?'<div class="det-desc">'+esc(p.desc)+'</div>':'')
+      +'<div class="ibox loc">'+ic('map-pin')+' '+locLbl+': <strong>'+esc(p.location)+'</strong></div>'
       +'<div class="ibox dt">'+ic('calendar')+' 날짜: <strong>'+fd(p.date)+'</strong></div>'
       +(p.status==='resolved'&&p.resolved_with
         ?'<div class="ibox helper">'+ic('handshake')+' <span class="author-link" data-nm="'+esc(p.resolved_with)+'" onclick="openProfile(this.dataset.nm)">@'+esc(p.resolved_with)+'</span>'
@@ -1681,7 +1825,7 @@ function closeMenu(){
   if(!anyOpen) document.querySelector('.fab-wrap').style.display='';
 }
 async function openChatList(){
-  await loadMyChats();
+  await refreshRooms();
   renderChatList();
   document.getElementById('chatlist-scr').classList.add('on');
   document.querySelector('.fab-wrap').style.display='none';
@@ -1691,43 +1835,36 @@ function closeChatList(){
   document.querySelector('.fab-wrap').style.display='';
 }
 function renderChatList(){
-  var ids=Object.keys(ST.chats);
   var el=document.getElementById('chatlist-body');
-  var items=ids.map(function(id){
-    var p=ST.posts.find(function(x){return x.id===parseInt(id);});
-    if(!p)return null;
-    var msgs=ST.chats[id];
-    if(!msgs||!msgs.length)return null;
-    return{p:p,last:msgs[msgs.length-1],id:parseInt(id)};
-  }).filter(function(x){return x!==null;});
+  var items=(ST.roomList||[]).map(function(r){
+    var p=ST.posts.find(function(x){return x.id===r.post_id;});
+    return p&&r.last?{r:r,p:p}:null;
+  }).filter(Boolean);
   if(!items.length){
     el.innerHTML='<div class="cl-empty"><div class="cl-empty-i">'+ic('message-circle')+'</div><div style="font-size:15px;font-weight:700;margin-bottom:6px">진행 중인 채팅이 없어요</div><div style="font-size:13px;color:#bbb">게시물에서 채팅하기를 눌러보세요</div></div>';
     return;
   }
-  el.innerHTML=items.map(function(item){
-    var p=item.p;
+  el.innerHTML=items.map(function(it){
+    var p=it.p,r=it.r,t=r.last.text;
     var av=p.type==='lost'?ic('search'):ic('package-open');
-    var lastText=item.last.text.length>30?item.last.text.slice(0,30)+'…':item.last.text;
-    var isMine=item.last.from===ST.me;
-    return '<div class="cl-item" onclick="doChat('+p.id+')">'
+    return '<div class="cl-item" onclick="openRoom('+r.id+')">'
       +'<div class="cl-av">'+av+'</div>'
       +'<div class="cl-body">'
-        +'<div class="cl-name">@'+p.author+'</div>'
-        +'<div class="cl-post">'+p.title+'</div>'
-        +'<div class="cl-last">'+(isMine?'나: ':'')+lastText+'</div>'
+        +'<div class="cl-name">@'+esc(r.other)+(r.role==='owner'?'<span class="cl-role">내 글 문의</span>':'')+'</div>'
+        +'<div class="cl-post">'+esc(p.title)+'</div>'
+        +'<div class="cl-last">'+(r.last.from===ST.me?'나: ':'')+esc(t.length>30?t.slice(0,30)+'…':t)+'</div>'
       +'</div>'
-      +'<div class="cl-right"><div class="cl-time">'+item.last.time+'</div></div>'
+      +'<div class="cl-right"><div class="cl-time">'+msgTime(r.last.created_at)+'</div>'
+        +(r.unread?'<div class="cl-unread">'+r.unread+'</div>':'')+'</div>'
     +'</div>';
   }).join('');
 }
+// 헤더 채팅 아이콘의 빨간 배지 = 안 읽은 메시지 수
 function updateChatCnt(){
-  var cnt=Object.keys(ST.chats).filter(function(id){
-    return ST.chats[id]&&ST.chats[id].length>0;
-  }).length;
+  var cnt=(ST.roomList||[]).reduce(function(s,r){return s+(r.unread||0);},0);
   var el=document.getElementById('chat-cnt');
-  if(el){el.textContent=cnt;el.classList.toggle('on',cnt>0);}
+  if(el){el.textContent=cnt>99?'99+':cnt;el.classList.toggle('on',cnt>0);}
 }
-
 // ── 게임형 티어 · XP (데모) — 원석(0644c27)에서 티어 부분만 가져옴. 친구 기능은 제외 ──────────────────────────────────────────
 // 모든 데이터는 브라우저 메모리에만 저장 — Supabase에는 쓰지 않음.
 // 실서비스 설계 메모:
@@ -1807,8 +1944,7 @@ function thanksRowHtml(p){
   if(!DEMO||p.status!=='resolved')return'';
   var mine=p.author===ST.me;
   if(!mine){
-    var chatted=(ST.chats[p.id]||[]).some(function(m){return m.from===ST.me;});
-    if(!chatted)return'';
+    if(!myGuestRoom(p.id))return'';
     var done=THANKS.some(function(r){return r.post_id===p.id&&r.from===ST.me&&r.to===p.author;});
     if(done)return'<div class="th-row"><button class="th-open done" disabled>'+ic('check')+' 반환 완료, 감사 카드 전송됨</button></div>';
   }
@@ -1817,11 +1953,8 @@ function thanksRowHtml(p){
 async function thanksCandidates(p){
   var names=[];
   if(p.author===ST.me){
-    var r=await sb.from('chat_messages').select('*').eq('post_id',p.id);
-    (r.data||[]).forEach(function(m){
-      if(m.from_user!==ST.me&&m.from_user!==p.author&&names.indexOf(m.from_user)<0)names.push(m.from_user);
-    });
-  }else if((ST.chats[p.id]||[]).some(function(m){return m.from===ST.me;})){
+    try{names=await API.partners(p.id);}catch(e){}
+  }else if(myGuestRoom(p.id)){
     names=[p.author];
   }
   return names.filter(function(n){
@@ -1918,9 +2051,9 @@ function openProfile(author){
       var likes=Array.isArray(p.likes)?p.likes:[];
       return '<div class="card" onclick="openDet('+p.id+')">'
         +'<div class="card-body" style="padding:13px 13px 0">'
-          +'<div class="badges"><span class="badge '+tc+'">'+tl+'</span><span class="badge b-cat">'+ce+' '+p.category+'</span>'+chip(p)+'</div>'
-          +'<div class="card-title">'+p.title+'</div>'
-          +'<div class="card-meta">'+ic('map-pin')+' '+p.location+'<span class="mi">'+ic('calendar')+fd(p.date)+'</span></div>'
+          +'<div class="badges"><span class="badge '+tc+'">'+tl+'</span><span class="badge b-cat">'+ce+' '+esc(p.category)+'</span>'+chip(p)+'</div>'
+          +'<div class="card-title">'+esc(p.title)+'</div>'
+          +'<div class="card-meta">'+ic('map-pin')+' '+esc(p.location)+'<span class="mi">'+ic('calendar')+fd(p.date)+'</span></div>'
         +'</div>'
         +'<div class="card-foot"><span class="ft-item">'+ic('heart')+' '+likes.length+'</span><span class="ft-item">'+ic('eye')+' '+p.views+'</span></div>'
       +'</div>';
@@ -1938,18 +2071,15 @@ function closeProfile(){
 
 async function toggleLike(id){
   var p=ST.posts.find(function(x){return x.id===id;});if(!p)return;
-  var likes=Array.isArray(p.likes)?p.likes.slice():[];
-  var idx=likes.indexOf(ST.me);
-  if(idx>-1)likes.splice(idx,1); else likes.push(ST.me);
-  p.likes=likes;
-  await sb.from('posts').update({likes:likes}).eq('id',id);
+  try{p.likes=(await API.like(id)).likes;}catch(e){toast(e.msg);return;}
   openDet(id);
 }
 async function deletePost(id){
   if(!confirm('게시물을 삭제할까요?'))return;
-  var res=await sb.from('posts').delete().eq('id',id);
-  if(res.error){toast('삭제 중 오류가 발생했습니다');return;}
+  try{await API.deletePost(id);}catch(e){toast(e.msg);return;}
   ST.posts=ST.posts.filter(function(x){return x.id!==id;});
+  ST.roomList=(ST.roomList||[]).filter(function(r){return r.post_id!==id;});
+  updateChatCnt();
   closeDet();render();
   toast('게시물이 삭제됐습니다');
 }
@@ -1970,8 +2100,7 @@ async function pickStatus(status){
   var p=ST.posts.find(function(x){return x.id===id;});
   if(!p||p.status===status)return;
   if(status==='resolved'){openHelperPicker(id);return;}
-  p.status=status;p.resolved_with=null;
-  await sb.from('posts').update({status:status,resolved_with:null}).eq('id',id);
+  try{replacePost(await API.setStatus(id,status));}catch(e){toast(e.msg);return;}
   openDet(id);
   toast('진행 중으로 변경됐습니다');
 }
@@ -2002,127 +2131,112 @@ function openEditPost(id){
   document.querySelector('.fab-wrap').style.display='none';
 }
 
-// ── 채팅 ──
-function subscribeChat(postId){
-  if(_chatChannel){sb.removeChannel(_chatChannel);_chatChannel=null;}
-  _chatChannel=sb.channel('chat:'+postId)
-    .on('postgres_changes',{event:'INSERT',schema:'public',table:'chat_messages',filter:'post_id=eq.'+postId},
-      function(payload){
-        var m=payload.new;
-        if(m.from_user===ST.me)return;
-        addChatMsg(postId,{from:m.from_user,text:m.msg_text,time:m.msg_time,id:m.id});
-      })
-    .subscribe();
+// ── 채팅: 게시물마다 '글쓴이 ↔ 문의한 사람' 1:1 방 ──
+// 새 메시지는 채팅 화면이 열려 있을 때 2.5초마다 서버에 물어본다
+var CHAT_POLL_MS=2500;
+function stopChatPoll(){if(_chatPoll){clearInterval(_chatPoll);_chatPoll=null;}}
+function curRoomId(){return parseInt(document.getElementById('chat-scr').dataset.rid)||0;}
+function msgTime(iso){
+  var d=new Date(iso);if(isNaN(d))return '';
+  var hm=d.getHours()+':'+('0'+d.getMinutes()).slice(-2);
+  return d.toDateString()===new Date().toDateString()?hm:(d.getMonth()+1)+'/'+d.getDate()+' '+hm;
 }
 
+// 게시물의 '채팅하기' → 내 방을 열거나 만든다
 async function doChat(id){
   var p=ST.posts.find(function(x){return x.id===id;});if(!p)return;
   if(p.author===ST.me){toast('내 게시물에는 채팅할 수 없어요');return;}
+  var room;
+  try{room=await API.openRoom(id);}catch(e){toast(e.msg);return;}
   closeDet();
+  showRoom(room);
+}
+// 채팅 목록에서 열기
+function openRoom(rid){
+  var room=(ST.roomList||[]).find(function(r){return r.id===rid;});
+  if(room)showRoom(room);
+}
+async function showRoom(room){
+  var p=ST.posts.find(function(x){return x.id===room.post_id;});
   document.querySelector('.fab-wrap').style.display='none';
-  document.getElementById('chat-nm').textContent='@'+p.author;
-  document.getElementById('chat-temp').innerHTML=tempChip(p.author);
-  document.getElementById('chat-sub').textContent='"'+p.title+'"';
-  document.getElementById('chat-av').innerHTML=p.type==='lost'?ic('search'):ic('package-open');
-  document.getElementById('chat-scr').dataset.pid=id;
-  if(!ST.chats[id]){
-    var res=await sb.from('chat_messages').select('*').eq('post_id',id).order('created_at');
-    var msgs=res.data||[];
-    ST.chats[id]=msgs.map(function(m){return{from:m.from_user,text:m.msg_text,time:m.msg_time,id:m.id};});
-    trackChat(id);
+  document.getElementById('chat-nm').textContent='@'+room.other;
+  document.getElementById('chat-temp').innerHTML=tempChip(room.other);
+  document.getElementById('chat-sub').textContent=p?'"'+p.title+'"'+(room.role==='owner'?' · 내 게시물':''):'';
+  document.getElementById('chat-av').innerHTML=p&&p.type==='lost'?ic('search'):ic('package-open');
+  var scr=document.getElementById('chat-scr');
+  scr.dataset.rid=room.id;
+  ST.rooms[room.id]={id:room.id,post_id:room.post_id,other:room.other,msgs:[],after:0};
+  renderChat(room.id,true);
+  scr.classList.add('on');
+  stopChatPoll();
+  await pollChat(true);
+  _chatPoll=setInterval(function(){if(!document.hidden)pollChat(false);},CHAT_POLL_MS);
+}
+// 열린 방의 새 메시지를 받아 붙이고 읽음 처리
+async function pollChat(first){
+  var rid=curRoomId(),R=ST.rooms[rid];if(!R)return;
+  var list;
+  try{list=await API.messages(rid,R.after);}catch(e){return;}
+  if(curRoomId()!==rid||!document.getElementById('chat-scr').classList.contains('on'))return;
+  if(list.length)R.after=Math.max(R.after,list[list.length-1].id);
+  var added=false;
+  list.forEach(function(m){if(!R.msgs.some(function(x){return x.id===m.id;})){R.msgs.push(m);added=true;}});
+  R.msgs.sort(function(a,b){return a.id-b.id;});
+  if(added||first)renderChat(rid,first);
+  if(added){
+    var last=R.msgs[R.msgs.length-1];
+    API.read(rid,last.id).catch(function(){});
+    var lr=(ST.roomList||[]).find(function(r){return r.id===rid;});
+    if(lr){lr.unread=0;lr.last=last;updateChatCnt();}
   }
-  renderChat(id);
-  document.getElementById('chat-scr').classList.add('on');
-  setTimeout(function(){var m=document.getElementById('chat-msgs');if(m)m.scrollTop=m.scrollHeight;},80);
-  subscribeChat(id);
 }
 
 function closeChat(){
+  stopChatPoll();
   document.getElementById('chat-scr').classList.remove('on');
-  if(_chatChannel){sb.removeChannel(_chatChannel);_chatChannel=null;}
   var clOpen=document.getElementById('chatlist-scr').classList.contains('on');
   var profOpen=document.getElementById('profile-scr').classList.contains('on');
   if(!clOpen&&!profOpen)document.querySelector('.fab-wrap').style.display='';
-  if(clOpen)renderChatList();
+  refreshRooms();
 }
 
-function leaveChat(){
-  if(!confirm('채팅방을 나갈까요? 대화 내용이 더 이상 표시되지 않습니다.'))return;
-  var id=parseInt(document.getElementById('chat-scr').dataset.pid);
-  delete ST.chats[id];
-  var key='cjd2_my_chats_'+ST.univ;
-  var list=JSON.parse(localStorage.getItem(key)||'[]').filter(function(x){return x!==id;});
-  localStorage.setItem(key,JSON.stringify(list));
+async function leaveChat(){
+  if(!confirm('채팅방을 나갈까요? 상대가 새 메시지를 보내면 다시 보여요.'))return;
+  var rid=curRoomId();
+  try{await API.leave(rid);}catch(e){toast(e.msg);return;}
+  ST.roomList=(ST.roomList||[]).filter(function(r){return r.id!==rid;});
+  delete ST.rooms[rid];
   updateChatCnt();closeChat();
   toast('채팅방을 나갔습니다');
 }
 
-function renderChat(id){
-  var msgs=ST.chats[id]||[];
-  document.getElementById('chat-msgs').innerHTML=msgs.map(function(m){
+function renderChat(rid,scroll){
+  var R=ST.rooms[rid],msgs=R?R.msgs:[];
+  var box=document.getElementById('chat-msgs');
+  var atBottom=box.scrollHeight-box.scrollTop-box.clientHeight<60;
+  box.innerHTML=msgs.length?msgs.map(function(m){
     var mine=m.from===ST.me;
     return '<div class="msg '+(mine?'me':'them')+'">'
-      +(!mine?'<div class="msg-sender">@'+m.from+'</div>':'')
-      +'<div class="bubble">'+m.text+'</div>'
-      +'<div class="msg-time">'+m.time+'</div>'
+      +(!mine?'<div class="msg-sender">@'+esc(m.from)+'</div>':'')
+      +'<div class="bubble">'+esc(m.text)+'</div>'
+      +'<div class="msg-time">'+msgTime(m.created_at)+'</div>'
     +'</div>';
-  }).join('');
+  }).join(''):'<div class="chat-hint">@'+esc(R?R.other:'')+' 님에게 첫 메시지를 보내 보세요</div>';
+  if(scroll||atBottom)box.scrollTop=box.scrollHeight;
 }
 
 async function sendMsg(){
   var inp=document.getElementById('chat-inp');
   var txt=inp.value.trim();if(!txt)return;
-  var id=parseInt(document.getElementById('chat-scr').dataset.pid);
-  if(!ST.chats[id])ST.chats[id]=[];
-  var time=nt();
-  ST.chats[id].push({from:ST.me,text:txt,time:time});
-  inp.value='';renderChat(id);updateChatCnt();
-  var m=document.getElementById('chat-msgs');
-  if(m)m.scrollTop=m.scrollHeight;
-  trackChat(id);
-  await sb.from('chat_messages').insert({post_id:id,from_user:ST.me,msg_text:txt,msg_time:time});
-  var p=ST.posts.find(function(x){return x.id===id;});
-  if(p&&SAMPLE_AUTHORS.indexOf(p.author)>-1){
-    var rt;
-    var script=SCRIPTED_REPLIES[p.title];
-    if(script){
-      // 정해 둔 답을 순서대로: 내가 보낸 n번째 메시지에 n번째 답 (다 쓰면 답하지 않음)
-      var n=ST.chats[id].filter(function(m){return m.from===ST.me;}).length;
-      rt=script[n-1];
-    }else{
-      var rs=['확인했습니다! 연락처 알려드릴게요 😊','네, 맞아요! 언제 오실 수 있나요?','학생처에 맡겨뒀어요. 주중 방문해 주세요!','아, 정말요? 감사합니다! 🙏','잠깐만요, 지금 확인 중이에요 👀'];
-      rt=rs[Math.floor(Math.random()*rs.length)];
-    }
-    if(!rt)return;
-    setTimeout(async function(){
-      var rtime=nt();
-      var ins=await sb.from('chat_messages').insert({post_id:id,from_user:p.author,msg_text:rt,msg_time:rtime}).select().single();
-      // 실시간 수신이 없는 데모 모드에서도 답이 보이도록 직접 추가 (실시간으로 먼저 들어온 경우는 건너뜀)
-      addChatMsg(id,{from:p.author,text:rt,time:rtime,id:ins.data&&ins.data.id});
-    },1100);
-  }
-}
-
-// 샘플 게시물별로 정해 둔 자동 답장 (게시물 제목 → 순서대로 보낼 답)
-var SCRIPTED_REPLIES={
-  '바나나 인형 키링 습득':[
-    '안녕하세요 현재 제가 보관하고 있습니다. 직접 드릴까요 아니면 학생회관에 있는 학생회관 분실물 센터에 맡겨놓을까요?',
-    '네 알겠습니다. 제가 일정이 있어서 오후3시 이후에 맡겨놓도록 하겠습니다'
-  ]
-};
-
-function addChatMsg(postId,msg){
-  if(!ST.chats[postId])ST.chats[postId]=[];
-  if(msg.id!=null&&ST.chats[postId].some(function(m){return m.id===msg.id;}))return;
-  ST.chats[postId].push(msg);
-  updateChatCnt();
-  var scr=document.getElementById('chat-scr');
-  if(scr.classList.contains('on')&&parseInt(scr.dataset.pid)===postId){
-    renderChat(postId);
-    var msgs=document.getElementById('chat-msgs');
-    if(msgs)msgs.scrollTop=msgs.scrollHeight;
-  }
-  if(document.getElementById('chatlist-scr').classList.contains('on'))renderChatList();
+  var rid=curRoomId(),R=ST.rooms[rid];if(!R)return;
+  inp.value='';
+  var m;
+  try{m=await API.send(rid,txt);}
+  catch(e){inp.value=txt;toast(e.msg);return;}
+  if(!R.msgs.some(function(x){return x.id===m.id;}))R.msgs.push(m);
+  R.msgs.sort(function(a,b){return a.id-b.id;});
+  renderChat(rid,true);
+  setTimeout(function(){pollChat(false);},1300);   // 샘플 글쓴이 자동 답장을 바로 보여 주려고
 }
 
 // ── 등록 ──
@@ -2328,7 +2442,7 @@ function shrinkPhoto(file){
 }
 // 사진을 자르지 않고 전부 보여 준다: 뒤에는 같은 사진을 흐리게 깔고, 앞에는 사진 전체(contain)
 function photoImg(src,alt){
-  return '<img class="ph-bg" src="'+src+'" alt="" aria-hidden="true"><img class="ph" src="'+src+'" alt="'+(alt||'')+'">';
+  return '<img class="ph-bg" src="'+esc(src)+'" alt="" aria-hidden="true"><img class="ph" src="'+esc(src)+'" alt="'+esc(alt||'')+'">';
 }
 function previewHTML(src){
   return '<div class="prev-wrap">'+photoImg(src,'미리보기')
@@ -2461,28 +2575,27 @@ async function submitPost(){
   var coords=ST.mapCoords?Object.assign({},ST.mapCoords,{detail:document.getElementById('map-detail').value.trim()}):null;
   loc=(coords&&(coords.detail||coords.addr))||'위치 미입력';
   if(!date){toast('날짜를 선택해주세요');return;}
-  if(ST.editId){
-    var upd={type:ST.regType,title:name,category:catRaw,location:loc,date:date,desc:desc,coords:coords};
-    if(ST.photoUrl!==undefined)upd.img=ST.photoUrl;
-    var res=await sb.from('posts').update(upd).eq('id',ST.editId);
-    if(res.error){toast('수정 중 오류가 발생했습니다');return;}
-    var idx=ST.posts.findIndex(function(x){return x.id===ST.editId;});
-    if(idx>-1)Object.assign(ST.posts[idx],upd);
-    ST.editId=null;closeReg();render();
-    toast('게시물이 수정됐습니다');
-  }else{
-    var np={type:ST.regType,title:name,category:catRaw,location:loc,date:date,
-      author:ST.me,desc:desc||(ST.regType==='lost'?'분실':'습득'),
-      status:'active',likes:[],views:0,img:ST.photoUrl||null,
-      coords:coords,univ:ST.univ};
-    var ins=await sb.from('posts').insert(np).select().single();
-    if(ins.error){toast('등록 중 오류가 발생했습니다');return;}
-    ST.posts.unshift(ins.data);
+  // 사진은 data:image/… 그대로 보내면 서버가 파일(uploads/…)로 저장하고 그 경로를 돌려준다
+  var body={type:ST.regType,title:name,category:catRaw,location:loc,date:date,desc:desc,coords:coords,img:ST.photoUrl||null};
+  if(_submitting)return;
+  _submitting=true;
+  try{
+    if(ST.editId){
+      try{replacePost(await API.updatePost(ST.editId,body));}catch(e){toast(e.msg);return;}
+      ST.editId=null;closeReg();render();
+      toast('게시물이 수정됐습니다');
+      return;
+    }
+    if(!desc)body.desc=ST.regType==='lost'?'분실':'습득';
+    var np;
+    try{np=await API.createPost(body);}catch(e){toast(e.msg);return;}
+    ST.posts.unshift(np);
     var xpUp=DEMO?awardXp(ST.me,XP_REWARD.post,'"'+name+'" 게시물 등록','post'):false;
     closeReg();render();
     toast(xpUp?upMsg(ST.me):(DEMO?'게시물이 등록되었습니다 +'+XP_REWARD.post+' XP':'게시물이 등록되었습니다'));
-  }
+  }finally{_submitting=false;}
 }
+var _submitting=false;
 
 function toast(msg){
   var el=document.getElementById('toast');
@@ -2491,15 +2604,26 @@ function toast(msg){
 }
 
 // ── 초기화 ──
-(function(){
-  var _session=DEMO?{nickname:'데모사용자'}:getSession();
-  if(DEMO)document.title='찾았대 (데모)';
-  if(_session){
-    afterAuth(_session.nickname);
-  } else {
-    document.getElementById('univ-scr').style.display='none';
-    switchAuthTab('login');
+(async function(){
+  document.getElementById('su-dom').textContent='@'+SCHOOL_EMAIL_DOMAIN;
+  try{localStorage.removeItem('cjd2_session');}catch(e){}   // 예전 방식 세션 정리
+  document.getElementById('univ-scr').style.display='none';
+  switchAuthTab('login');
+  if(DEMO){
+    document.title='찾았대 (데모)';
+    var samples={authors:[],posts:[],reviews:[],scripted_replies:{},random_replies:[]};
+    try{samples=await (await fetch('api/samples')).json();}catch(e){toast('샘플 데이터를 불러오지 못했어요');}
+    API=makeDemoApi(samples);
+    afterAuth('데모사용자');
+    return;
   }
+  if(!getToken())return;
+  // 저장된 로그인으로 바로 입장 (확인하는 동안 로그인 화면은 숨김)
+  var scr=document.getElementById('auth-scr');
+  scr.style.visibility='hidden';
+  try{var u=await API.me();await afterAuth(u.nickname);}
+  catch(e){if(e.status===401)setToken(null);else toast(e.msg);}
+  scr.style.visibility='';
 })();
 </script>
 </body>

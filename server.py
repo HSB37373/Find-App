@@ -1,4 +1,4 @@
-"""찾았대 서버 — index.html 서빙 + 사진 분석 API.
+"""찾았대 서버 — index.html 서빙 + 사진 분석 API + DB API(회원·게시판·채팅, backend.py).
 
 흐름: 입구 검사(크기·형식·호출 횟수) → CLIP 분류(항상, 예비용) → [선택] Cloudflare Workers AI 로
 물건 이름·카테고리·설명 생성 → 검증 → 실패하면 CLIP + 템플릿 문장으로 대체.
@@ -28,6 +28,8 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 from PIL import Image, ImageOps, UnidentifiedImageError
 from transformers import CLIPModel, CLIPProcessor
+
+import backend
 
 BASE = Path(__file__).resolve().parent
 STATIC_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico"}  # 앱이 쓰는 이미지만 내보낸다
@@ -62,6 +64,7 @@ hits = defaultdict(deque)  # IP -> 최근 호출 시각
 
 @asynccontextmanager
 async def lifespan(app):
+    backend.init_db()  # SQLite 테이블 준비 + 처음 한 번 샘플 데이터
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     dtype = torch.float16 if dev == "cuda" else torch.float32
     model = CLIPModel.from_pretrained(MODEL_ID, torch_dtype=dtype).to(dev).eval()
@@ -76,6 +79,7 @@ async def lifespan(app):
 
 
 app = FastAPI(lifespan=lifespan)
+app.include_router(backend.router)  # 맨 아래 정적 파일 라우트보다 먼저 등록돼야 함
 
 
 def cf_enabled():
