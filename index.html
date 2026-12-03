@@ -163,7 +163,7 @@
     /* ── 바텀 시트(등록·상세·지도·평가) ── */
     .overlay{position:fixed;inset:0;background:rgba(10,20,16,.45);display:none;align-items:flex-end;justify-content:center;z-index:1000;}
     .overlay.on{display:flex;}
-    #det-ov{z-index:1600;}
+    #det-ov{z-index:2600;}  /* 프로필(2500)·채팅(2000) 화면에서 게시물을 열어도 그 위에 보이도록 */
     .sheet{background:var(--surface);border-radius:20px 20px 0 0;width:100%;max-width:560px;max-height:92vh;overflow-y:auto;}
     .sheet-handle,.spick-handle{width:40px;height:4px;background:var(--line);border-radius:2px;margin:10px auto 0;}
     .sheet-head{display:flex;justify-content:space-between;align-items:center;padding:12px 18px 10px;position:sticky;top:0;background:var(--surface);z-index:1;}
