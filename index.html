@@ -354,6 +354,7 @@
     .cl-item{display:flex;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line);cursor:pointer;background:var(--surface);align-items:center;}
     .cl-item:active{background:var(--bg);}
     .cl-av{width:48px;height:48px;background:var(--chip);border-radius:50%;display:grid;place-items:center;font-size:22px;flex-shrink:0;color:var(--ink-2);}
+    .cl-av .ic{width:26px;height:26px;} .chat-av .ic{width:20px;height:20px;}
     .cl-body{flex:1;min-width:0;}
     .cl-name{font-size:14.5px;font-weight:600;margin-bottom:2px;}
     .cl-post{font-size:12px;color:var(--ink-3);margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
@@ -2031,7 +2032,7 @@ function renderChatList(){
   }
   el.innerHTML=items.map(function(it){
     var p=it.p,r=it.r,t=r.last.text||(r.last.img?'사진':'');
-    var av=p.type==='lost'?ic('search'):ic('package-open');
+    var av=ic('user');  // 상대 사람 아이콘 (글 종류 아이콘 대신)
     return '<div class="cl-item" onclick="openRoom('+r.id+')">'
       +'<div class="cl-av">'+av+'</div>'
       +'<div class="cl-body">'
@@ -2334,7 +2335,7 @@ async function showRoom(room){
   document.getElementById('chat-nm').textContent='@'+room.other;
   document.getElementById('chat-temp').innerHTML=tempChip(room.other);
   document.getElementById('chat-sub').textContent=p?'"'+p.title+'"'+(room.role==='owner'?' · 내 게시물':''):'';
-  document.getElementById('chat-av').innerHTML=p&&p.type==='lost'?ic('search'):ic('package-open');
+  document.getElementById('chat-av').innerHTML=ic('user');
   var scr=document.getElementById('chat-scr');
   scr.dataset.rid=room.id;
   ST.rooms[room.id]={id:room.id,post_id:room.post_id,other:room.other,role:room.role,msgs:[],after:0,otherRead:0};
