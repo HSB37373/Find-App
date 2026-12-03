@@ -219,10 +219,15 @@
     #all-map{height:60vh;width:100%;border-radius:var(--radius);border:1px solid var(--line);overflow:hidden;margin:0 18px 18px;width:auto;}
     .pin-ico{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3);background:var(--warn);}
     .pin-ico .ic{width:18px;height:18px;color:#fff;}
-    .pin-found{background:var(--info);} .pin-school{background:var(--warn);}
+    .pin-found{background:var(--info);} .pin-lost{background:var(--warn);} .pin-school{background:var(--brand);}  /* 피드 배지와 같은 색: 분실=주황, 습득=파랑 */
+    .map-seg{padding:0 18px 8px;}
+    .map-seg .tab{font-size:13.5px;padding:7px 10px;}
+    .map-seg .tab .n{font-size:12px;opacity:.75;}
+    .lg-dot{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:-1px;margin:0 4px 0 2px;border:1.5px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.15);}
     .pin-ico{cursor:pointer;}
     .kpop{padding:8px 10px;font-size:12.5px;line-height:1.5;color:#15211d;min-width:160px;max-width:240px;white-space:normal;}
     .kpop b{display:block;font-size:13.5px;margin-bottom:2px;}
+    .kpop .badge{display:inline-block;margin-bottom:4px;}
     .pop-btn{margin-top:6px;padding:6px 10px;background:var(--brand);color:var(--brand-ink);border-radius:8px;font-size:12px;font-weight:600;}
     .div{height:1px;background:var(--line);margin:14px 0;}
     .sbtn,.chat-cta,.auth-btn,.act-chat-btn{width:100%;padding:14px;background:var(--brand);color:var(--brand-ink);border-radius:12px;font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;}
@@ -867,6 +872,13 @@
     <div class="sheet-head">
       <span class="sheet-title">수원대 주변 지도</span>
       <button class="sheet-close" onclick="closeAllMap()">×</button>
+    </div>
+    <div class="map-seg">
+      <div class="tabs" role="tablist" id="all-map-tabs">
+        <div class="tab on" data-t="all" onclick="setAllMapType('all')">전체 <span class="n" id="amc-all"></span></div>
+        <div class="tab" data-t="lost" onclick="setAllMapType('lost')"><span class="lg-dot" style="background:var(--warn)"></span>분실물 <span class="n" id="amc-lost"></span></div>
+        <div class="tab" data-t="found" onclick="setAllMapType('found')"><span class="lg-dot" style="background:var(--info)"></span>습득물 <span class="n" id="amc-found"></span></div>
+      </div>
     </div>
     <div class="all-map-legend" id="all-map-legend"></div>
     <div id="all-map"></div>
@@ -2566,40 +2578,69 @@ function placeRegMarker(lat,lng,addr){
 }
 // ── 전체 게시물 지도 (수원대 주변만) ──
 // ── 전체 게시물 지도 (수원대 주변만). 카카오 지도 + 로드뷰 가능 도로(파란 선) 표시 ──
-var _allOverlays=[], _allInfo=null;
-function openAllMap(){
+// 분실물(주황)·습득물(파랑) 핀을 함께 찍고, 위쪽 탭(전체/분실물/습득물)으로 골라 볼 수 있다.
+var _allOverlays=[], _allPins=[], _allInfo=null, _allType='all';
+function mapPosts(){  // 지도에 찍을 수 있는 글: 진행 중 + 좌표 있음 + 수원대 주변
+  return ST.posts.filter(function(p){return p.coords&&p.status!=='resolved'&&NEAR.contains(p.coords.lat,p.coords.lng);});
+}
+function openAllMap(type){
   document.getElementById('map-ov').classList.add('on');
   document.querySelector('.fab-wrap').style.display='none';
-  var pts=ST.posts.filter(function(p){
-    return p.type==='found'&&p.coords&&p.status!=='resolved'&&NEAR.contains(p.coords.lat,p.coords.lng);
-  });
-  document.getElementById('all-map-legend').textContent=
-    '진행 중인 습득물 핀 '+pts.length+'개 · 파란 선은 로드뷰로 볼 수 있는 길';
+  _allType=type||(ST.tab==='lost'||ST.tab==='found'?ST.tab:'all');  // 피드에서 분실물/습득물 탭을 보고 있었으면 그대로 이어서
+  var all=mapPosts();
+  document.getElementById('amc-all').textContent=all.length;
+  document.getElementById('amc-lost').textContent=all.filter(function(p){return p.type==='lost';}).length;
+  document.getElementById('amc-found').textContent=all.filter(function(p){return p.type==='found';}).length;
+  updateAllMapLegend();
   setTimeout(function(){whenKakao(function(ok){
-    _allMap=null;_allOverlays=[];_allInfo=null;
+    _allMap=null;_allOverlays=[];_allPins=[];_allInfo=null;
     if(!ok){mapUnavailable('all-map');return;}
     _allMap=newNearMap('all-map',CAMPUS,5);
     _allMap.addOverlayMapTypeId(kakao.maps.MapTypeId.ROADVIEW);
     var school=pinHtml('pin-school','school'); school.title='수원대학교 (학생회관)';
     _allOverlays.push(new kakao.maps.CustomOverlay({position:new kakao.maps.LatLng(CAMPUS_PIN.lat,CAMPUS_PIN.lng),content:school,yAnchor:0.5,map:_allMap}));
-    pts.forEach(function(p){
-      var el=pinHtml('pin-found','package'); el.title=p.title;
-      var pos=new kakao.maps.LatLng(p.coords.lat,p.coords.lng);
-      el.onclick=function(){
-        if(_allInfo)_allInfo.close();
-        _allInfo=new kakao.maps.InfoWindow({position:pos,removable:true,content:
-          '<div class="kpop"><b>'+esc(p.title)+'</b><div>'+ic('map-pin')+' '+esc(p.location)+(p.coords.detail?'<br>'+ic('building-2')+' '+esc(p.coords.detail):'')+'</div>'
-          +'<button class="pop-btn" onclick="openDetFromMap('+Number(p.id)+')">자세히 보기</button> <button class="pop-btn" onclick="showAllRoadview('+Number(p.id)+')">로드뷰</button></div>'});
-        _allInfo.open(_allMap);
-      };
-      _allOverlays.push(new kakao.maps.CustomOverlay({position:pos,content:el,yAnchor:0.5,map:_allMap}));
-    });
+    drawAllPins();
     _allMap.relayout();
   });},80);
+}
+function updateAllMapLegend(){
+  var all=mapPosts(), shown=all.filter(function(p){return _allType==='all'||p.type===_allType;});
+  document.querySelectorAll('#all-map-tabs .tab').forEach(function(t){t.classList.toggle('on',t.dataset.t===_allType);});
+  var what=_allType==='lost'?'분실물':_allType==='found'?'습득물':'분실물·습득물';
+  document.getElementById('all-map-legend').innerHTML=
+    '진행 중인 '+what+' 핀 '+shown.length+'개'
+    +(_allType==='all'?' (<span class="lg-dot" style="background:var(--warn)"></span>분실 <span class="lg-dot" style="background:var(--info)"></span>습득 <span class="lg-dot" style="background:var(--brand)"></span>학교)':'')
+    +' · 파란 선은 로드뷰로 볼 수 있는 길'
+    +(shown.length?'':'<br>'+(_allType==='lost'?'분실물은 위치를 안 찍고 올릴 수 있어서 지도에 없는 글도 있어요':'표시할 글이 없어요'));
+}
+function drawAllPins(){  // 현재 _allType 에 맞는 게시물 핀만 그린다 (지도는 그대로 두고 핀만 교체)
+  if(!_allMap)return;
+  if(_allInfo){_allInfo.close();_allInfo=null;}
+  _allPins.forEach(function(o){o.setMap(null);});_allPins=[];
+  mapPosts().filter(function(p){return _allType==='all'||p.type===_allType;}).forEach(function(p){
+    var lost=p.type==='lost';
+    var el=pinHtml(lost?'pin-lost':'pin-found',lost?'search':'package'); el.title=(lost?'[분실물] ':'[습득물] ')+p.title;
+    var pos=new kakao.maps.LatLng(p.coords.lat,p.coords.lng);
+    el.onclick=function(){
+      if(_allInfo)_allInfo.close();
+      _allInfo=new kakao.maps.InfoWindow({position:pos,removable:true,content:
+        '<div class="kpop"><span class="badge '+(lost?'b-lost':'b-found')+'">'+(lost?'분실물':'습득물')+'</span><b>'+esc(p.title)+'</b><div>'+ic('map-pin')+' '+esc(p.location)+(p.coords.detail?'<br>'+ic('building-2')+' '+esc(p.coords.detail):'')+'</div>'
+        +'<button class="pop-btn" onclick="openDetFromMap('+Number(p.id)+')">자세히 보기</button> <button class="pop-btn" onclick="showAllRoadview('+Number(p.id)+')">로드뷰</button></div>'});
+      _allInfo.open(_allMap);
+    };
+    _allPins.push(new kakao.maps.CustomOverlay({position:pos,content:el,yAnchor:0.5,map:_allMap}));
+  });
+}
+function setAllMapType(t){
+  _allType=t;
+  updateAllMapLegend();
+  hideAllRoadview();
+  drawAllPins();
 }
 function closeAllMap(){
   document.getElementById('map-ov').classList.remove('on');
   if(_allInfo){_allInfo.close();_allInfo=null;}
+  _allPins.forEach(function(o){o.setMap(null);});_allPins=[];
   _allOverlays.forEach(function(o){o.setMap(null);});_allOverlays=[];_allMap=null;
   var ab=document.getElementById('all-map');if(ab)ab.innerHTML='';
   hideAllRoadview();
