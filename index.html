@@ -523,7 +523,8 @@
     .all-rv-hd b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
     @media (max-width:380px){.card{grid-template-columns:76px 1fr auto;}.thumb{width:76px;height:76px;}.stat{flex-basis:66px;}}
     @media (prefers-reduced-motion:reduce){.card,.menu-sheet,.toast{transition:none;}}
-  </style>
+      [hidden]{display:none!important;}  /* 맨 끝: .feed/.map-panel 처럼 display 를 지정한 요소도 hidden 속성이 먹게 */
+</style>
 </head>
 <body>
 
