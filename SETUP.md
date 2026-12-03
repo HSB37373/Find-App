@@ -163,6 +163,8 @@ supabase.com → **New project** → Region: **Northeast Asia (Seoul)**.
 **SQL Editor** 에서 차례로 실행합니다.
 1. [`supabase/schema.sql`](supabase/schema.sql) 전체 — 테이블·보안 규칙·함수·Realtime·사진 버킷(`post-images`)
 2. [`supabase/seed.sql`](supabase/seed.sql) — 샘플 게시물 7개·매너 평가 10개·자동 답장 (한 번만)
+3. [`supabase/support.sql`](supabase/support.sql) — 고객센터(문의 접수·답변) 테이블·함수·Realtime. 이미 만든 프로젝트에도 이 파일만 한 번 실행하면 됨
+   - 답변하기: **Table Editor** → `inquiries` → 해당 행의 `reply` 칸에 답변 입력 → 저장하면 상태가 `answered` 로 바뀌고 사용자 앱에 바로 표시됨
 
 ### (3) 이메일 인증 켜기
 

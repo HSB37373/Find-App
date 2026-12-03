@@ -148,6 +148,17 @@ create table if not exists reviews(
   returned   integer not null default 0,                -- to 가 물건을 찾아준 사람인지
   created_at text not null default (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
   unique (post_id, from_id, to_id));
+create table if not exists inquiries(                  -- 고객센터 문의 (답변은 운영자가 DB 의 reply 칸에 입력)
+  id         integer primary key,
+  user_id    integer not null references users(id) on delete cascade,
+  kind       text not null,                            -- bug|inconvenience|suggestion|report|other
+  body       text not null,
+  img        text,                                     -- 선택: 화면 캡처 (uploads/…)
+  status     text not null default 'open',             -- open|answered|closed
+  reply      text,
+  replied_at text,
+  seen_reply integer not null default 0,
+  created_at text not null default (strftime('%Y-%m-%dT%H:%M:%SZ','now')));
 """
 
 
@@ -947,4 +958,52 @@ def leave_room(rid: int, user=Depends(current_user)):
     with db() as con:
         r = my_room(con, rid, user)
         con.execute(f"update chat_rooms set {side(r, user)}_hidden = 1 where id = ?", (rid,))
+    return {"ok": True}
+
+
+# ── 고객센터 (문의 접수 → 운영자가 DB 에서 답변) ──────────────────────
+INQ_KINDS = {"bug", "inconvenience", "suggestion", "report", "other"}
+
+
+class InquiryIn(BaseModel):
+    kind: str
+    body: str
+    img: Optional[str] = None   # data:image/… (서버가 uploads/ 에 저장)
+
+
+def inquiry_out(q):
+    status = "answered" if q["reply"] and q["status"] == "open" else q["status"]   # DB 에서 reply 만 적어도 답변 완료로
+    return {"id": q["id"], "kind": q["kind"], "body": q["body"], "img": q["img"], "status": status,
+            "reply": q["reply"], "replied_at": q["replied_at"], "seen_reply": bool(q["seen_reply"]), "created_at": q["created_at"]}
+
+
+@router.get("/api/inquiries")
+def list_inquiries(user=Depends(current_user)):
+    with db() as con:
+        return [inquiry_out(q) for q in con.execute("select * from inquiries where user_id = ? order by id desc", (user["id"],))]
+
+
+@router.post("/api/inquiries")
+def create_inquiry(body: InquiryIn, user=Depends(current_user)):
+    if body.kind not in INQ_KINDS:
+        raise err(400, "문의 유형을 골라 주세요.")
+    text = (body.body or "").strip()[:1000]
+    if len(text) < 5:
+        raise err(400, "내용을 5자 이상 적어 주세요.")
+    with db() as con:
+        if con.execute("select 1 from inquiries where user_id = ? and created_at > strftime('%Y-%m-%dT%H:%M:%SZ','now','-1 minute')",
+                       (user["id"],)).fetchone():
+            raise err(429, "문의를 너무 자주 보냈어요. 잠시 후 다시 시도해 주세요.")
+        if con.execute("select count(*) from inquiries where user_id = ? and created_at > strftime('%Y-%m-%dT%H:%M:%SZ','now','-1 day')",
+                       (user["id"],)).fetchone()[0] >= 5:
+            raise err(429, "하루에 5건까지 접수할 수 있어요. 내일 다시 시도해 주세요.")
+        img = save_image(body.img) if body.img else None
+        cur = con.execute("insert into inquiries(user_id, kind, body, img) values(?,?,?,?)", (user["id"], body.kind, text, img))
+        return inquiry_out(con.execute("select * from inquiries where id = ?", (cur.lastrowid,)).fetchone())
+
+
+@router.post("/api/inquiries/{qid}/seen")
+def seen_inquiry(qid: int, user=Depends(current_user)):
+    with db() as con:
+        con.execute("update inquiries set seen_reply = 1 where id = ? and user_id = ?", (qid, user["id"]))
     return {"ok": True}
