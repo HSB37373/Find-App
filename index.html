@@ -54,7 +54,9 @@
         padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px 8px;
         display:flex;flex-direction:column;gap:12px;}
     .hd-row{display:flex;align-items:center;gap:10px;}
-    .hd-logo{display:flex;gap:10px;align-items:center;flex:1;min-width:0;}
+    .hd-logo{display:flex;gap:10px;align-items:center;flex:1;min-width:0;cursor:pointer;border-radius:12px;}  /* 로고·찾았대 누르면 홈 */
+    .hd-logo:focus-visible{outline:2px solid var(--brand);outline-offset:2px;}
+    .hd-logo:active{opacity:.75;}
     .hd-icon{width:48px;height:48px;background:#fff;overflow:hidden;border-radius:12px;border:1px solid var(--line);display:grid;place-items:center;flex:none;}
     .hd-icon img,.auth-logo img,.usel-logo img{width:100%;height:100%;object-fit:contain;display:block;}
     .hd-title{font-family:var(--font-brand);font-weight:700;font-size:28px;letter-spacing:-.02em;color:var(--brand);line-height:1;}
@@ -649,7 +651,7 @@
 <div id="app" style="display:none">
   <header class="hd">
     <div class="hd-row">
-      <div class="hd-logo">
+      <div class="hd-logo" role="button" tabindex="0" title="홈으로" onclick="goHome()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goHome();}">
         <div class="hd-icon"><img src="logo-centered.png" alt="수원대학교 로고"></div>
         <div><div class="hd-title">찾았대</div><div class="hd-sub" id="univ-nm"></div></div>
       </div>
