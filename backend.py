@@ -134,6 +134,7 @@ create table if not exists chat_messages(
   room_id    integer not null references chat_rooms(id) on delete cascade,
   sender_id  integer not null references users(id) on delete cascade,
   body       text not null,
+  img        text,                                    -- 사진 메시지 (uploads/…)
   created_at text not null default (strftime('%Y-%m-%dT%H:%M:%SZ','now')));
 create index if not exists chat_messages_room on chat_messages(room_id, id);
 create table if not exists reviews(
@@ -171,6 +172,9 @@ def init_db():
     with db() as con:
         con.execute("pragma journal_mode = wal")
         con.executescript(SCHEMA)
+        # 예전 DB 에는 채팅 사진 칸이 없다
+        if "img" not in [c[1] for c in con.execute("pragma table_info(chat_messages)")]:
+            con.execute("alter table chat_messages add column img text")
         now = time.time()
         con.execute("delete from sessions where expires_at < ?", (now,))
         con.execute("delete from pending_signups where expires_at < ?", (now - 86400,))
@@ -323,7 +327,7 @@ def send_code_brevo(email, code):
     body = {
         "sender": {"name": "찾았대", "email": os.environ["BREVO_SENDER_EMAIL"]},
         "to": [{"email": email}],
-        "subject": "[찾았대] 학교 이메일 인증 코드",
+        "subject": "[찾았대] 회원가입 인증번호",
         "textContent": f"찾았대 인증 코드: {code}\n\n{CODE_TTL // 60}분 안에 앱에 입력해 주세요.\n본인이 가입하지 않았다면 이 메일은 무시하세요.",
         "htmlContent": "<div style='font-family:sans-serif;font-size:15px;line-height:1.6'>"
                        "<h2>찾았대 학교 이메일 인증</h2><p>아래 인증 코드를 찾았대 앱에 입력해 주세요.</p>"
@@ -356,7 +360,7 @@ def send_code(email, code):
         return
     sender = os.environ.get("SMTP_FROM") or os.environ["SMTP_USER"]
     msg = EmailMessage()
-    msg["Subject"] = "[찾았대] 학교 이메일 인증 코드"
+    msg["Subject"] = "[찾았대] 회원가입 인증번호"
     msg["From"] = formataddr(("찾았대", sender))
     msg["To"] = email
     msg.set_content(f"찾았대 인증 코드: {code}\n\n{CODE_TTL // 60}분 안에 앱에 입력해 주세요.\n"
@@ -810,7 +814,8 @@ class RoomIn(BaseModel):
 
 
 class MsgIn(BaseModel):
-    text: str
+    text: str = ""
+    img: Optional[str] = None   # 사진 메시지: data:image/…;base64 (서버가 uploads/ 에 저장)
 
 
 class ReadIn(BaseModel):
@@ -829,7 +834,7 @@ def side(r, user):
 
 
 def msg_out(m):
-    return {"id": m["id"], "from": m["nickname"], "text": m["body"], "created_at": m["created_at"]}
+    return {"id": m["id"], "from": m["nickname"], "text": m["body"], "img": m["img"], "created_at": m["created_at"]}
 
 
 def room_out(con, r, user):
@@ -887,19 +892,28 @@ def sample_reply(con, r, post):
     script = s["scripted_replies"].get(post["title"])
     text = (script[n - 1] if n <= len(script) else None) if script else secrets.choice(s["random_replies"])
     if text:
-        con.execute("insert into chat_messages(room_id, sender_id, body) values(?,?,?)", (r["id"], r["owner_id"], text))
+        cur = con.execute("insert into chat_messages(room_id, sender_id, body) values(?,?,?)", (r["id"], r["owner_id"], text))
+        # 답장했으니 손님 메시지는 '읽음'
+        con.execute("update chat_rooms set owner_read = max(owner_read, ?) where id = ?", (cur.lastrowid, r["id"]))
 
 
 @router.post("/api/chat/rooms/{rid}/messages")
 def send_message(rid: int, body: MsgIn, user=Depends(current_user)):
     text = body.text.strip()[:1000]
-    if not text:
+    if not text and not body.img:
         raise err(400, "메시지를 입력해 주세요.")
     limit(f"msg:{user['id']}", 30, 60, "메시지를 너무 빨리 보내고 있어요.")
     with db() as con:
         r = my_room(con, rid, user)
         s = side(r, user)
-        cur = con.execute("insert into chat_messages(room_id, sender_id, body) values(?,?,?)", (rid, user["id"], text))
+        img = None
+        if body.img:
+            if not body.img.startswith("data:image/"):
+                raise err(400, "사진 형식을 읽을 수 없어요.")
+            img = save_image(body.img)
+            text = ""
+        cur = con.execute("insert into chat_messages(room_id, sender_id, body, img) values(?,?,?,?)",
+                          (rid, user["id"], text, img))
         con.execute(f"update chat_rooms set owner_hidden = 0, guest_hidden = 0, {s}_read = ? where id = ?", (cur.lastrowid, rid))
         m = con.execute("select m.*, u.nickname from chat_messages m join users u on u.id = m.sender_id where m.id = ?",
                         (cur.lastrowid,)).fetchone()
@@ -917,6 +931,15 @@ def mark_read(rid: int, body: ReadIn, user=Depends(current_user)):
         col = side(r, user) + "_read"
         con.execute(f"update chat_rooms set {col} = max({col}, ?) where id = ?", (body.last_id, rid))
     return {"ok": True}
+
+
+@router.get("/api/chat/rooms/{rid}/read")
+def room_read(rid: int, user=Depends(current_user)):
+    """상대가 마지막으로 읽은 메시지 id — 내 메시지의 '전송됨 / 읽음' 표시용."""
+    with db() as con:
+        r = my_room(con, rid, user)
+        other = "guest" if side(r, user) == "owner" else "owner"
+        return {"other_read": r[other + "_read"]}
 
 
 @router.post("/api/chat/rooms/{rid}/leave")

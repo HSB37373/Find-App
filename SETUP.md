@@ -172,7 +172,7 @@ supabase.com → **New project** → Region: **Northeast Asia (Seoul)**.
 
 **Authentication** → **Emails** → **Templates** → **Confirm signup** 을 아래로 바꿉니다 (기본 템플릿은 링크만 보내서 코드가 안 나옴).
 
-- Subject: `[찾았대] 학교 이메일 인증 코드`
+- Subject: `[찾았대] 회원가입 인증번호`
 - Body:
 
 ```html
