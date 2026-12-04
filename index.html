@@ -229,6 +229,55 @@
     .pin-ico .ic{width:18px;height:18px;color:#fff;}
     .pin-found{background:var(--info);} .pin-lost{background:var(--warn);} .pin-school{background:var(--brand);}  /* 피드 배지와 같은 색: 분실=주황, 습득=파랑 */
     /* ── 고객센터 ── */
+    /* 비슷한 글 찾기(유사도 매칭) */
+    .ai-find-btn{width:100%;padding:12px;border-radius:12px;background:var(--brand-soft);color:var(--brand-soft-ink);font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:10px;}
+    .ai-find-btn:active{opacity:.85;}
+    .ai-scr{position:fixed;inset:0;max-width:560px;margin:0 auto;background:var(--bg);display:none;flex-direction:column;z-index:2550;}
+    .ai-scr.on{display:flex;}
+    .ai-body{flex:1;overflow-y:auto;padding:14px 16px 32px;}
+    .ai-note{display:flex;gap:8px;align-items:flex-start;border-radius:var(--radius);padding:10px 12px;font-size:12.5px;line-height:1.55;margin-bottom:10px;background:var(--info-soft);color:var(--info);}
+    .ai-note .ic{margin-top:3px;}
+    .ai-note.ok{background:var(--ok-soft);color:var(--ok);}
+    .ai-q{display:flex;gap:12px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px;margin-bottom:14px;}
+    .ai-q-b{min-width:0;flex:1;display:flex;flex-direction:column;gap:4px;}
+    .ai-q-n,.ai-nm{font-size:15px;font-weight:700;color:var(--ink);word-break:break-all;}
+    .ai-q-m{font-size:12px;color:var(--ink-2);display:flex;flex-wrap:wrap;gap:4px 10px;}
+    .ai-q-m .mi{display:inline-flex;align-items:center;gap:3px;}
+    .ai-th{width:64px;height:64px;border-radius:10px;overflow:hidden;background:var(--chip);flex:none;}
+    .ai-th img{width:100%;height:100%;object-fit:cover;display:block;}
+    .ai-th-e{display:grid;place-items:center;color:var(--ink-3);font-size:28px;}
+    .ai-h{display:flex;align-items:center;gap:8px;margin:4px 2px 10px;font-size:15px;font-weight:700;}
+    .ai-h .n{font-size:12.5px;color:var(--ink-3);font-weight:500;}
+    .ai-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px;margin-bottom:10px;cursor:pointer;}
+    .ai-card:active{background:var(--chip);}
+    .ai-top{display:flex;gap:12px;align-items:flex-start;}
+    .ai-rank{position:relative;flex:none;}
+    .ai-rank b{position:absolute;top:-6px;left:-6px;width:22px;height:22px;border-radius:50%;background:var(--brand);color:var(--brand-ink);font-size:12px;font-weight:800;display:grid;place-items:center;}
+    .ai-sc{display:flex;align-items:center;gap:8px;margin:10px 0 4px;}
+    .ai-bar{flex:1;height:8px;background:var(--chip);border-radius:5px;overflow:hidden;}
+    .ai-bar i{display:block;height:100%;background:var(--brand);border-radius:5px;}
+    .ai-num{font-size:13px;font-weight:800;color:var(--brand);white-space:nowrap;font-variant-numeric:tabular-nums;}
+    .ai-lv{font-size:12.5px;color:var(--ink-2);margin-bottom:6px;font-weight:600;}
+    .ai-lv.ok{color:var(--ok);} .ai-lv.warn{color:var(--warn);}
+    .ai-rs{margin:6px 0 4px;padding:0;list-style:none;display:flex;flex-direction:column;gap:3px;}
+    .ai-rs li{font-size:12.5px;color:var(--ink);line-height:1.5;display:flex;gap:6px;align-items:flex-start;}
+    .ai-rs li .ic{margin-top:3px;color:var(--ok);}
+    .ai-rs.warn li{color:var(--ink-2);} .ai-rs.warn li .ic{color:var(--warn);}
+    .ai-det{margin-top:6px;}
+    .ai-det summary{font-size:11.5px;color:var(--ink-3);cursor:pointer;list-style:none;}
+    .ai-det summary::-webkit-details-marker{display:none;}
+    .ai-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;}
+    .ai-chip{font-size:11px;padding:3px 8px;border-radius:999px;background:var(--chip);color:var(--ink-2);font-variant-numeric:tabular-nums;}
+    .ai-chip.off{opacity:.6;text-decoration:line-through;}
+    .ai-ex{list-style:none;padding:0;margin:0;background:var(--surface);border:1px dashed var(--line);border-radius:var(--radius);}
+    .ai-ex li{padding:10px 12px;font-size:12.5px;line-height:1.5;color:var(--ink-2);cursor:pointer;display:flex;flex-direction:column;gap:2px;}
+    .ai-ex li+li{border-top:1px solid var(--line);}
+    .ai-ex b{color:var(--ink);font-weight:600;}
+    .ai-foot{font-size:11.5px;color:var(--ink-3);line-height:1.6;margin:16px 2px 0;}
+    .ai-empty{text-align:center;padding:36px 16px 20px;color:var(--ink-2);}
+    .ai-empty>.ic{font-size:44px;color:var(--ink-3);margin-bottom:12px;}
+    .ai-empty-t{font-size:15px;font-weight:700;color:var(--ink);margin-bottom:8px;}
+    .ai-empty-s{font-size:13px;line-height:1.7;}
     .support-scr{position:fixed;inset:0;max-width:560px;margin:0 auto;background:var(--bg);display:none;flex-direction:column;z-index:2500;}
     .support-scr.on{display:flex;}
     .sp-body{flex:1;overflow-y:auto;padding:14px 16px 32px;}
@@ -871,6 +920,7 @@
         </div>
       </div>
       <div class="div"></div>
+      <button class="ai-find-btn" id="ai-find-btn" onclick="openAiFromForm()"><i data-ic="search"></i> 등록 전에 비슷한 습득물 찾아보기</button>
       <button class="sbtn" onclick="submitPost()">등록하기</button>
     </div>
   </div>
@@ -989,6 +1039,15 @@
 </div>
 
 <!-- 고객센터: 불편사항·오류·개선 제안 접수, 팀 답변은 같은 화면에서 확인 -->
+<!-- 비슷한 글 찾기(유사도 매칭) -->
+<div class="ai-scr" id="ai-scr">
+  <div class="chat-hd">
+    <button class="chat-back" onclick="closeAi()">←</button>
+    <div style="flex:1"><div class="chat-nm" id="ai-title">비슷한 습득물 찾기</div></div>
+  </div>
+  <div class="ai-body" id="ai-body"></div>
+</div>
+
 <div class="support-scr" id="support-scr">
   <div class="chat-hd">
     <button class="chat-back" onclick="closeSupport()">←</button>
@@ -2058,6 +2117,7 @@ async function openDet(id){
       +(p.coords?'<div class="rv-title">'+ic('building-2')+' '+locLbl+'의 거리 모습 <small>카카오 로드뷰</small></div><div class="rv-box" id="det-rv"></div>':'')
       +(p.coords?'<div class="det-map-wrap"><div class="det-map-addr">'+ic('map-pin')+' '+esc(p.coords.addr)+(p.coords.detail?'<br>'+ic('building-2')+' '+esc(p.coords.detail):'')+'</div><div id="det-map"></div></div>':'')
       +thanksRowHtml(p)
+      +(isMine&&p.status==='active'?'<div class="det-actions" style="border-top:none;padding-top:0"><button class="ai-find-btn" style="margin-bottom:0" onclick="openAiFromPost('+id+')">'+ic('search')+' '+aimLabel(p.type)+'</button></div>':'')
       +(revTo?'<div class="det-actions" style="border-top:none;padding-top:0"><button class="rev-cta" data-nm="'+esc(revTo)+'" onclick="openReview('+id+',this.dataset.nm)">'+ic('star')+' @'+esc(revTo)+' 님에게 매너 평가 남기기</button></div>':'')
       +'<div class="det-actions">'+actBtns+'</div>'
     +'</div>';
@@ -2068,8 +2128,8 @@ async function openDet(id){
 }
 function closeDet(){
   document.getElementById('det-ov').classList.remove('on');
-  var profOpen=document.getElementById('profile-scr').classList.contains('on');
-  if(!profOpen) document.querySelector('.fab-wrap').style.display='';
+  var busy=['profile-scr','ai-scr'].some(function(id){return document.getElementById(id).classList.contains('on');});
+  if(!busy) document.querySelector('.fab-wrap').style.display='';
 }
 function openMenu(){
   var s=ST.me||'';
@@ -2086,6 +2146,7 @@ function closeMenu(){
     ||document.getElementById('chatlist-scr').classList.contains('on')
     ||document.getElementById('profile-scr').classList.contains('on')
     ||document.getElementById('support-scr').classList.contains('on')
+    ||document.getElementById('ai-scr').classList.contains('on')
     ||document.getElementById('det-ov').classList.contains('on')
     ||document.getElementById('reg-ov').classList.contains('on');
   if(!anyOpen) document.querySelector('.fab-wrap').style.display='';
@@ -2834,6 +2895,7 @@ function openReg(){
   resetPzone();
   document.querySelector('.sheet-title').textContent='분실물 / 습득물 등록';
   document.querySelector('.sbtn').textContent='등록하기';
+  syncAiBtn();
   document.getElementById('reg-ov').classList.add('on');
   document.querySelector('.fab-wrap').style.display='none';
 }
@@ -2848,6 +2910,7 @@ function setType(t){
   document.getElementById('tc-found').classList.toggle('on',t==='found');
   document.getElementById('loc-lbl').innerHTML=(t==='lost'?'분실 위치':'습득 위치')+' <span class="req">*</span>';
   document.getElementById('floc').placeholder=t==='lost'?'예: 3층 복도, 도서관':'예: 공학관 1층 로비';
+  syncAiBtn();
   syncMapReq();
   // 사진을 올린 뒤 유형을 바꾸면 AI 초안을 지우고 새 유형으로 다시 분석한다
   if(changed&&_aiFile){
@@ -3042,6 +3105,7 @@ async function submitPost(){
     ST.posts.unshift(np);
     var xpUp=DEMO?awardXp(ST.me,XP_REWARD.post,'"'+name+'" 게시물 등록','post'):false;
     closeReg();render();
+    aimAfterPost(np);   // 비슷한 글이 있으면 바로 보여 준다
     toast(xpUp?upMsg(ST.me):(DEMO?'게시물이 등록되었습니다 +'+XP_REWARD.post+' XP':'게시물이 등록되었습니다'));
   }finally{_submitting=false;}
 }
@@ -3109,6 +3173,474 @@ function toggleTheme(){
   applyTheme(next);
 }
 (function(){var t=null;try{t=localStorage.getItem('cjd2_theme');}catch(e){} applyTheme(t);})();
+// ==AI-MATCH-START==
+// 유사도 매칭 — 원석(wonseok-dev)의 규칙 기반 설계를 가져와 보정한 것.
+// 점수 = Σ 가중치×항목점수. 정보가 없는 항목은 중립값(AIM_UNKNOWN), 명확한 불일치는 0점 + 감점 배율.
+// 12/4 보정: 대표색 비교(부속품 색 제외)·색 사전 확장·하위 종류·브랜드 사전 확장·구별 근거가 있어야 추천·
+//            지갑↔카드 방향·이어폰 구성 판정 순서·세부 모델 숫자 오탐·설명 잡음 제거·분실↔습득 양방향.
+var AIM_W={ident:.45,color:.15,loc:.15,date:.10,text:.10,cat:.05};
+var AIM_UNKNOWN=.4;                      // 정보 없음(불일치 0점과 구분)
+var AIM_MIN_TOTAL=60, AIM_MIN_IDENT=.7, AIM_TOP=3;
+var AIM_EARLY_OK=7;                      // 습득일이 분실일보다 이만큼(일)까지 앞서는 건 입력 시차로 보고 감점만 한다
+var AIM_LOC_SCALE=150;                   // m. 캠퍼스 안은 어디든 가까우므로 거리 점수는 150m 단위로 빨리 떨어뜨린다
+
+// 물품 종류. 위 규칙부터 찾고 찾은 글자는 지워서 '카드지갑'이 '카드'로 또 잡히지 않게 한다.
+var AIM_TYPES=[
+  ['wallet','지갑',['카드지갑','카드홀더','명함지갑','반지갑','장지갑','지갑']],
+  ['charger','충전기·보조배터리',['보조배터리','보조밧데리','휴대용충전기','충전기','어댑터','케이블','충전선']],
+  ['headphones','헤드폰',['헤드폰','헤드셋']],
+  ['earbuds','무선 이어폰',['무선이어폰','블루투스이어폰','이어버즈','에어팟','airpods','airpod','이어폰','이어팟','버즈','buds']],
+  ['card','학생증·카드',['학생증','신분증','체크카드','신용카드','교통카드','사원증','티머니','카드']],
+  ['phone','휴대폰',['휴대폰','핸드폰','스마트폰','아이폰','갤럭시s','갤럭시z','폰']],
+  ['tumbler','텀블러',['텀블러','물병','보온병']],
+  ['umbrella','우산',['장우산','우산','양산']],
+  ['keyring','키링·열쇠',['스마트키','차키','키링','열쇠','키홀더']],
+  ['hoodie','겉옷',['후드','맨투맨','자켓','재킷','점퍼','패딩','바람막이','코트','가디건']],
+  ['bag','가방',['백팩','에코백','파우치','크로스백','숄더백','토트백','힙색','가방']],
+  ['laptop','노트북·태블릿',['노트북','맥북','씽크패드','태블릿','아이패드','갤탭']],
+  ['pen','필기구',['볼펜','필통','샤프']],
+  ['book','책·노트',['교재','전공책','공책']],
+  ['glasses','안경',['선글라스','썬글라스','안경']],
+  ['watch','시계',['시계','워치']]
+];
+// 하위 종류: 같은 종류라도 둘 다 적혀 있고 서로 다르면 다른 물건으로 본다(선글라스≠안경, 노트북≠태블릿, 차 키≠집 열쇠 …)
+var AIM_SUB={
+  glasses:[['sun','선글라스',/선글라스|썬글라스/],['eye','안경',/안경/]],
+  card:[['student','학생증',/학생증|사원증|신분증|주민등록증|운전면허/],['transit','교통카드',/교통카드|티머니|캐시비/],['bank','신용·체크카드',/신용카드|체크카드|카드/]],
+  keyring:[['car','자동차 키',/차키|자동차|스마트키|리모컨|bmw|벤츠|현대|기아|제네시스/],['home','열쇠',/열쇠|키꾸러미/],['ring','키링',/키링|키홀더/]],
+  laptop:[['laptop','노트북',/노트북|맥북|씽크패드|랩탑/],['tablet','태블릿',/태블릿|아이패드|갤탭|갤럭시탭|넥서스/]],
+  wallet:[['card','카드지갑',/카드지갑|카드홀더|명함지갑/],['wallet','지갑',/반지갑|장지갑|지갑/]],
+  umbrella:[['fold','접이식 우산',/접이식|3단|삼단|2단|5단|미니우산/],['long','장우산',/장우산|긴우산/]],
+  bag:[['backpack','백팩',/백팩|배낭|책가방/],['eco','에코백',/에코백/],['pouch','파우치',/파우치/],['cross','크로스백·숄더백',/크로스백|숄더백|토트백|힙색/]],
+  hoodie:[['hood','후드',/후드/],['mtm','맨투맨',/맨투맨|스웨트/],['jacket','자켓·점퍼',/자켓|재킷|점퍼|바람막이/],['padding','패딩',/패딩/],['coat','코트·가디건',/코트|가디건/]],
+  charger:[['battery','보조배터리',/보조배터리|보조밧데리|휴대용충전기/],['charger','충전기',/충전기|어댑터/],['cable','케이블',/케이블|충전선/]],
+  tumbler:[['tumbler','텀블러',/텀블러/],['bottle','물병·보온병',/물병|보온병/]],
+  pen:[['case','필통',/필통/],['pen','필기구',/볼펜|샤프|펜/]]
+};
+// 제품(모델). 같은 제품이면 가장 강한 근거, 같은 종류(이어폰)라도 제품이 다르면 다른 물건으로 본다.
+var AIM_PROD=[
+  ['galaxy_buds','갤럭시 버즈','samsung',/갤럭시이어버즈|갤럭시버즈|갤버즈|galaxybuds|(^|[^어])버즈/],
+  ['airpods','에어팟','apple',/에어팟|airpods?/],
+  ['iphone','아이폰','apple',/아이폰|iphone/],
+  ['macbook','맥북','apple',/맥북|macbook/],
+  ['ipad','아이패드','apple',/아이패드|ipad/],
+  ['galaxy_watch','갤럭시 워치','samsung',/갤럭시워치/],
+  ['galaxy_tab','갤럭시 탭','samsung',/갤럭시탭|갤탭/],
+  ['thinkpad','씽크패드','lenovo',/씽크패드|thinkpad/],
+  ['gram','LG 그램','lg',/엘지그램|lg그램|그램노트북/]
+];
+// 세부 모델(프로·라이브·세대 등). 숫자는 제품명 바로 뒤에 '세대'처럼 붙은 꼴만 인정한다("에어팟 2개", "버즈 3층"은 아님)
+var AIM_VARIANT=[['pro',/^(프로|pro)/],['live',/^(라이브|live)/],['fe',/^fe/],['plus',/^(플러스|plus|\+)/],['max',/^(맥스|max)/],
+  ['n2',/^2(세대|nd|$|(?=프로|pro|플러스|plus|을|를|이|가|은|는|케이스|을))/],['n3',/^3(세대|rd|$|(?=프로|pro|을|를|이|가|은|는|케이스))/],['n4',/^4(세대|th|$|(?=프로|pro|을|를|이|가|은|는|케이스))/]];
+var AIM_BRAND=[
+  ['samsung','삼성',/삼성|갤럭시|samsung/],['apple','애플',/애플|apple|아이폰|에어팟|맥북|아이패드|사과\s?(로고|마크)/],
+  ['sony','소니',/소니|sony/],['lg','LG',/엘지|톤프리|그램노트북|(^|[^a-z])lg([^a-z]|$)/],['xiaomi','샤오미',/샤오미|레드미|xiaomi|redmi/],
+  ['lenovo','레노버',/레노버|씽크패드|lenovo|thinkpad/],['dell','델',/(^|[^a-z])dell([^a-z]|$)|델노트북/],['asus','에이수스',/에이수스|asus/],['hp','HP',/(^|[^a-z])hp([^a-z]|$)/],
+  ['jabra','자브라',/자브라|jabra/],['jbl','JBL',/jbl/],['anker','앤커',/앤커|anker/],['bose','보스',/보스|bose/],['marshall','마샬',/마샬|marshall/],
+  ['hydroflask','하이드로플라스크',/하이드로플라스크|hydroflask/],['stanley','스탠리',/스탠리|stanley/],['thermos','써모스',/써모스|thermos/],['starbucks','스타벅스',/스타벅스|starbucks|스벅/],
+  ['nike','나이키',/나이키|nike/],['adidas','아디다스',/아디다스|adidas/],['northface','노스페이스',/노스페이스|northface/],['newbalance','뉴발란스',/뉴발란스|newbalance/],
+  ['tmoney','티머니',/티머니|tmoney/],['cashbee','캐시비',/캐시비|cashbee/],
+  ['bmw','BMW',/bmw/],['benz','벤츠',/벤츠|benz/],['hyundai','현대차',/현대차|현대자동차/],['kia','기아',/기아차|기아자동차/],
+  ['kakao','카카오프렌즈',/카카오프렌즈|라이언|춘식/],['line','라인프렌즈',/라인프렌즈|브라운인형/],['sanrio','산리오',/산리오|쿠로미|시나모롤|헬로키티/]
+];
+var AIM_COLOR=[
+  ['black','검정',['검정','검은','블랙','까만','흑색']],['white','흰색',['흰색','흰','하얀','화이트','백색']],
+  ['navy','남색',['남색','네이비']],['blue','파랑',['파란','파랑','블루','청색']],['sky','하늘색',['하늘색','하늘','스카이블루','연파랑','연한파랑']],
+  ['mint','민트',['민트','청록','틸']],['green','초록',['연두','초록','녹색','그린','올리브']],['khaki','카키',['카키']],
+  ['yellow','노랑',['노란','노랑','옐로','레몬']],['orange','주황',['주황','오렌지']],['red','빨강',['빨간','빨강','레드','적색']],
+  ['wine','와인',['와인','버건디','자주']],['pink','분홍',['분홍','핑크']],['purple','보라',['보라','퍼플','라벤더']],
+  ['beige','베이지',['베이지','아이보리','크림','연갈']],['brown','갈색',['갈색','브라운','카멜','밤색']],
+  ['gray','회색',['회색','그레이']],['silver','은색',['은색','실버','메탈','스틸']],['gold','금색',['금색','골드']],['clear','투명',['투명']]
+];
+var AIM_COLOR_NEAR={'beige|white':.55,'gray|white':.4,'beige|brown':.45,'black|gray':.35,'pink|red':.35,
+  'black|navy':.6,'blue|navy':.7,'blue|sky':.6,'sky|white':.3,'blue|mint':.4,'green|mint':.5,'green|khaki':.5,'brown|khaki':.4,'beige|khaki':.35,
+  'orange|red':.4,'orange|yellow':.4,'red|wine':.6,'purple|wine':.3,'brown|wine':.3,'pink|purple':.3,'gray|silver':.7,'silver|white':.4,
+  'gold|yellow':.5,'beige|gold':.3,'clear|white':.3,'beige|yellow':.3,'black|brown':.3};
+var AIM_PLACE=[
+  ['library','도서관',['도서관']],['eng','공학관',['공학관']],['cafeteria','학생식당',['학생식당','학식','식당']],
+  ['main','본관',['본관']],['sw','소프트웨어관',['소프트웨어']],['biz','글로벌경영관',['글경','글로벌경영','경영관']],
+  ['gym','체육관',['체육관','라커룸']],['dorm','기숙사',['기숙사']],['union','학생회관',['학생회관']],
+  ['gate','정문·후문',['정문','후문']]
+];
+// 이어폰 구성(본체·충전 케이스·보호 케이스). 'bare'는 제품명만 적힌 글(예: "갤럭시 버즈")
+var AIM_FORM_LBL={bare:'이어폰 본체',unit:'이어폰 본체',set:'본체+충전 케이스',charging_case:'충전 케이스',case:'케이스',protective_case:'보호 케이스'};
+var AIM_FORM={'bare|bare':1,'bare|unit':1,'bare|set':1,'bare|charging_case':.6,'bare|case':.5,'bare|protective_case':.1,
+  'unit|unit':1,'set|unit':.85,'charging_case|unit':.3,'case|unit':.25,'protective_case|unit':0,
+  'set|set':1,'charging_case|set':.6,'case|set':.5,'protective_case|set':.1,
+  'charging_case|charging_case':1,'case|charging_case':.8,'charging_case|protective_case':.15,
+  'case|case':1,'case|protective_case':.7,'protective_case|protective_case':1};
+// 설명 비교에서 빼는 말(상황·장소·인사). 조사는 따로 떼어낸다.
+var AIM_STOP=['분실','습득','발견','잃어버','주웠','주운','주움','있어요','있습니다','입니다','합니다','했어요','했습니다','연락','주세요','같아요','있었어요',
+  '두고','왔습니다','왔어요','것같','근처','케이스','본체','색','보관','중입니다','중이에요','놓고','나온','나왔','들어','달려','달린','보여요','급해요',
+  '부탁','찾아','찾습니다','찾아요','가져','혹시','제발','사례','감사','드립니다','드려요','어제','오늘','그제','오전','오후','아침','저녁','점심','수업','강의',
+  '의자','책상','바닥','위에','옆에','앞에','안에','쪽에','주변','마지막','잠깐','비오는','비온','날','잠시','나중','먹고','보관중','센터','맡겨','맡겼','가져다','전달'];
+var AIM_JOSA=/(에서는|에서|에게|께서|으로|로|을|를|은|는|이|가|의|과|와|도|만|에)$/;
+var AIM_END=/(이에요|예요|이고|이라|어요|아요|습니다|었어요|였어요|니다|는데|인데|지만|어서|해서|있던|있는|했던|짜리)$/;
+// 부속품 색은 물건 색이 아니다("흰색 스티커", "검은색 손잡이 뚜껑")
+var AIM_ACC='(스티커|자국|무늬|로고|글씨|글자|라벨|고무줄|끈|리본|테이프|줄무늬|스트랩|손잡이|뚜껑|버튼|태그|고리|포켓|지퍼|안감|키링|마크|프린팅)';
+
+function aimClean(s){return String(s||'').toLowerCase().replace(/[^가-힣a-z0-9+\s]/g,' ');}
+function aimPair(a,b){return a<b?a+'|'+b:b+'|'+a;}
+function aimTypeLabel(id){var r=AIM_TYPES.filter(function(x){return x[0]===id;})[0];return r?r[1]:id;}
+function aimTypes(text){
+  var t=aimClean(text).replace(/\s+/g,''),out=[];
+  AIM_TYPES.forEach(function(r){
+    for(var i=0;i<r[2].length;i++){
+      var k=r[2][i],ix=t.indexOf(k);
+      if(ix>-1){out.push({id:r[0],label:r[1],idx:ix});t=t.split(k).join(new Array(k.length+1).join('_'));break;}
+    }
+  });
+  return out.sort(function(a,b){return a.idx-b.idx;});
+}
+function aimSub(typeId,text){
+  var rules=AIM_SUB[typeId];if(!rules)return null;
+  var t=aimClean(text).replace(/\s+/g,'');
+  for(var i=0;i<rules.length;i++)if(rules[i][2].test(t))return {id:rules[i][0],label:rules[i][1]};
+  return null;
+}
+// 색: 부속품 색을 지운 뒤 나온 순서대로. 첫 색이 대표색.
+function aimColors(text){
+  var s=aimClean(text);
+  AIM_COLOR.forEach(function(c){c[2].forEach(function(k){s=s.replace(new RegExp(k+'\\s*색?\\s*(의\\s*)?'+AIM_ACC,'g'),' ');});});
+  var t=s.replace(/\s+/g,''),out=[];
+  AIM_COLOR.forEach(function(c){
+    var best=-1;
+    c[2].forEach(function(k){var ix=t.indexOf(k);if(ix>-1&&(best<0||ix<best))best=ix;});
+    if(best>-1)out.push({id:c[0],label:c[1],idx:best});
+  });
+  // '하늘색'은 '하늘'·'파란'과 겹치지 않지만 '연갈'·'갈색'처럼 포함 관계인 건 긴 쪽만 남긴다
+  return out.sort(function(a,b){return a.idx-b.idx;});
+}
+function aimColorInfo(title,desc){
+  var ct=aimColors(title),cd=aimColors(desc),all={},order=[];
+  ct.concat(cd).forEach(function(c){if(!all[c.id]){all[c.id]=c.label;order.push(c.id);}});
+  return {primary:order.length?order[0]:null,all:all,order:order,fromTitle:ct.length>0};
+}
+function aimProduct(text){
+  var t=aimClean(text).replace(/\s+/g,'');
+  for(var i=0;i<AIM_PROD.length;i++){
+    var m=AIM_PROD[i][3].exec(t);
+    if(m){
+      var rest=t.slice(m.index+m[0].length,m.index+m[0].length+8),v=[];
+      AIM_VARIANT.forEach(function(x){if(x[1].test(rest))v.push(x[0]);});
+      return {id:AIM_PROD[i][0],label:AIM_PROD[i][1],brand:AIM_PROD[i][2],variant:v.sort().join('+')};
+    }
+  }
+  return null;
+}
+function aimBrand(text,prod){
+  if(prod){for(var j=0;j<AIM_BRAND.length;j++)if(AIM_BRAND[j][0]===prod.brand)return {id:prod.brand,label:AIM_BRAND[j][1]};}
+  var t=aimClean(text).replace(/\s+/g,' ');
+  for(var i=0;i<AIM_BRAND.length;i++)if(AIM_BRAND[i][2].test(t))return {id:AIM_BRAND[i][0],label:AIM_BRAND[i][1]};
+  return null;
+}
+// 이어폰 구성. 케이스와 본체가 함께 적혀 있으면 '본체+케이스'(한쪽 단어만 보고 끊지 않는다)
+function aimForm(title,text){
+  var tt=aimClean(title).replace(/\s+/g,''),all=aimClean(text).replace(/\s+/g,'');
+  all=all.replace(/(본체|케이스|유닛|한쪽)(는|은|도|가|이|만)?(없|빠져|안들어|들어있지|아니)/g,' ');   // "본체는 없어요"는 본체가 있다는 뜻이 아니다
+  var caseT=/케이스|충전함|충전기/.test(tt),caseAny=/케이스|충전/.test(all),prot=/보호|실리콘|커버|젤리|스킨|범퍼/.test(all)&&/케이스|커버/.test(all);
+  var unit=/본체|한쪽|왼쪽|오른쪽|유닛|이어버드|한짝|양쪽/.test(all);
+  if(caseT){
+    if(prot&&!unit)return 'protective_case';
+    if(unit)return 'set';
+    return /충전/.test(all)?'charging_case':'case';
+  }
+  if(unit&&caseAny)return 'set';
+  if(unit)return 'unit';
+  if(caseAny)return 'set'; // 제목은 제품명, 설명에 케이스가 같이 있음
+  return 'bare';
+}
+// 설명에서 종류·색·장소·브랜드·상황 말을 뺀 '특징 단어'. 숫자(1층·12인치)와 조사는 뗀다.
+function aimResidual(text){
+  var s=aimClean(text);
+  AIM_STOP.forEach(function(w){s=s.split(w).join(' ');});
+  var rm=function(t){t.forEach(function(r){(r[2]||[]).forEach(function(k){s=s.split(k).join(' ');});});};
+  rm(AIM_TYPES);rm(AIM_COLOR);rm(AIM_PLACE);
+  AIM_PROD.forEach(function(p){s=s.replace(new RegExp(p[3].source,'g'),' ');});
+  AIM_BRAND.forEach(function(b){s=s.replace(new RegExp(b[2].source,'g'),' ');});
+  return s.split(/\s+/).map(function(w){
+    if(/^\d/.test(w))return '';
+    var c=w.replace(AIM_END,'').replace(AIM_JOSA,'');if(c!==w&&c.length<2)return '';return c.length>=2?c:'';
+  }).filter(function(w){return w.length>=2&&!/^\d+$/.test(w);});
+}
+function aimBg(words){
+  var set={};words.forEach(function(w){for(var i=0;i<w.length-1;i++)set[w.substr(i,2)]=1;});return set;
+}
+function aimDice(a,b){
+  var ka=Object.keys(a),kb=Object.keys(b);if(!ka.length||!kb.length)return null;
+  var n=0;ka.forEach(function(k){if(b[k])n++;});
+  return 2*n/(ka.length+kb.length);
+}
+function aimMeters(a,b){
+  var R=6371000,r=Math.PI/180,dLat=(b.lat-a.lat)*r,dLng=(b.lng-a.lng)*r;
+  var h=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLng/2)*Math.sin(dLng/2);
+  return 2*R*Math.asin(Math.sqrt(h));
+}
+function aimDateOk(s){
+  if(!s)return null;if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return 'invalid';
+  var d=new Date(s+'T00:00:00Z');return isNaN(d)||d.toISOString().slice(0,10)!==s?'invalid':'ok';
+}
+function aimDays(a,b){return Math.round((Date.parse(b)-Date.parse(a))/86400000);}
+function aimLocText(o){return [o.location,o.coords&&o.coords.addr,o.coords&&o.coords.detail].filter(Boolean).join(' ');}
+function aimPlaces(text){
+  var t=aimClean(text).replace(/\s+/g,''),out={};
+  AIM_PLACE.forEach(function(g){for(var i=0;i<g[2].length;i++){if(t.indexOf(g[2][i])>-1){out[g[0]]=g[1];break;}}});
+  return out;
+}
+
+// 글 하나에서 비교에 쓸 특징을 뽑는다. 종류·색은 제목에서 먼저 찾고 없을 때만 설명에서 찾는다(설명 속 '지갑 안의 학생증'은 종류가 아님).
+function aimAnalyze(o){
+  var title=o.title||'',full=title+' '+(o.desc||'');
+  var ty=aimTypes(title),fromTitle=ty.length>0;
+  if(!ty.length)ty=aimTypes(full);
+  var pt=aimProduct(title),pd=aimProduct(o.desc||''),prod=pt||pd;
+  if(pt&&!pt.variant&&pd&&pd.id===pt.id&&pd.variant)prod=Object.assign({},pt,{variant:pd.variant});   // 제목 "에어팟", 설명 "2세대"
+  var brand=aimBrand(title,pt)||aimBrand(full,prod);
+  var type=ty.length?ty[0]:null;
+  var res=aimResidual(full);
+  return {type:type?type.id:null,typeLabel:type?type.label:null,fromTitle:fromTitle,allTypes:aimTypes(full).map(function(x){return x.id;}),
+    sub:type?(aimSub(type.id,title)||aimSub(type.id,full)):null,
+    prod:prod,brand:brand,color:aimColorInfo(title,o.desc||''),
+    form:type&&type.id==='earbuds'?aimForm(title,full):null,
+    places:aimPlaces(aimLocText(o)),res:res,bg:aimBg(res),full:aimBg(aimClean(full).split(/\s+/).filter(function(w){return w.length>=2;})),
+    dateState:aimDateOk(o.date)};
+}
+function aimColorNear(a,b){return a===b?1:(AIM_COLOR_NEAR[aimPair(a,b)]||0);}
+
+// q: 내 글(분실물 또는 습득물), p: 비교할 반대쪽 글. 어느 쪽이든 내부에서는 (분실 L, 습득 F)로 맞춰 계산한다.
+// 반환: total(0~100), ok(추천 여부), gate(제외 사유), why(추천 이유), warn(확인할 점), conf(명확한 불일치),
+//       comp(항목별 0~1·null=정보없음), evidence(종류 외에 구별되는 근거가 있는지)
+function aimScore(q,p,aq){
+  var qLost=(q.type||'lost')!=='found';
+  var L=qLost?q:p,F=qLost?p:q;
+  var a=qLost?(aq||aimAnalyze(q)):aimAnalyze(p),b=qLost?aimAnalyze(p):(aq||aimAnalyze(q));   // a=분실 글, b=습득 글
+  var mine=qLost?a:b,other=qLost?b:a;                                                    // 문구용: 내 글 / 이 글
+  var pair=function(x,y){return '내 글 ‘'+x+'’ ↔ 이 글 ‘'+y+'’';};                          // x=내 글 값, y=이 글 값
+  var why=[],warn=[],conf=[],gate=null,mult=1,uncertain=false,evidence=false;
+  var comp={ident:null,color:null,loc:null,date:null,text:null,cat:null};
+  var setGate=function(code,msg){if(!gate)gate={code:code,msg:msg};};
+  if(p.status&&p.status!=='active')setGate('resolved','해결 완료된 게시물이에요');
+  if(p.type&&p.type!==(qLost?'found':'lost'))setGate('kind',qLost?'습득물이 아니에요':'분실물이 아니에요');
+
+  // ── 물품 종류 · 하위 종류 · 제품 · 구성 ──
+  var typeS,fullDice=aimDice(a.full,b.full),sameType=false;
+  if(a.type&&b.type){
+    if(a.type===b.type){
+      sameType=true;
+      if(a.sub&&b.sub&&a.sub.id!==b.sub.id){
+        typeS=.5;conf.push('종류는 같지만 다른 물건으로 보여요 ('+pair(mine.sub.label,other.sub.label)+')');
+      }else{
+        typeS=1;
+        if(a.sub&&b.sub){evidence=true;why.push('같은 종류(‘'+a.sub.label+'’)예요');}
+      }
+    }else if(a.type==='card'&&b.type==='wallet'){            // 잃어버린 카드가 주운 지갑 안에 들어 있을 수 있다
+      var mention=b.allTypes.indexOf('card')>-1;
+      typeS=mention?.8:.45;
+      if(mention){evidence=true;why.push('주운 지갑 글에 ‘카드’ 언급이 있어요');}else warn.push('종류가 달라요: '+pair(mine.typeLabel,other.typeLabel)+'. 지갑 안에 들어 있는지 확인이 필요해요');
+    }else if(a.type==='wallet'&&b.type==='card'){            // 지갑을 잃었는데 카드 한 장만 주운 글은 다른 물건일 가능성이 크다
+      typeS=.3;warn.push('종류가 달라요: '+pair(mine.typeLabel,other.typeLabel));
+    }else if(aimPair(a.type,b.type)==='earbuds|headphones'){
+      typeS=.45;warn.push('종류가 달라요: '+pair(mine.typeLabel,other.typeLabel));
+    }else{
+      typeS=0;setGate('type','물품 종류가 달라요 (‘'+mine.typeLabel+'’ ↔ ‘'+other.typeLabel+'’)');
+    }
+  }else{
+    uncertain=true;
+    typeS=.35+((q.category&&q.category===p.category)?.15:0)+.3*Math.min(1,(fullDice||0)*1.5);
+    warn.push('물품 종류를 확실히 알 수 없어요. 사진·채팅으로 추가 확인이 필요해요');
+  }
+  var modelS=null;
+  if(a.brand&&b.brand&&a.brand.id!==b.brand.id){
+    modelS=0;mult*=.3;
+    conf.push('브랜드가 달라요 ('+pair(mine.brand.label,other.brand.label)+')');
+  }else if(a.prod&&b.prod){
+    if(a.prod.id===b.prod.id){
+      if(a.prod.variant&&b.prod.variant&&a.prod.variant!==b.prod.variant){
+        modelS=.75;mult*=.9;warn.push('같은 ‘'+a.prod.label+'’이지만 세부 모델(프로·라이브·세대 등)이 달라 보여요');
+      }else{modelS=1;evidence=true;why.push('제품명이 ‘'+a.prod.label+'’(으)로 같아요');}
+    }else{modelS=.35;mult*=.5;conf.push('같은 브랜드의 다른 제품이에요 ('+pair(mine.prod.label,other.prod.label)+')');}
+  }else if(a.brand&&b.brand){
+    modelS=.7;evidence=true;why.push('브랜드가 ‘'+a.brand.label+'’(으)로 같아요');warn.push('제품명(모델)은 한쪽에만 적혀 있어요');
+  }else if(a.brand||b.brand||a.prod||b.prod){
+    warn.push('브랜드·모델이 한쪽에만 적혀 있어 확인이 필요해요');
+  }
+  var formS=null;
+  if(a.form&&b.form){
+    formS=AIM_FORM[aimPair(a.form,b.form)];if(formS===undefined)formS=AIM_FORM[b.form+'|'+a.form];if(formS===undefined)formS=.5;
+    if(formS<.2){setGate('form','물품 구성이 달라요 (‘'+AIM_FORM_LBL[mine.form]+'’ ↔ ‘'+AIM_FORM_LBL[other.form]+'’)');}
+    else if(formS<.9){warn.push('구성이 달라 보여요: '+pair(AIM_FORM_LBL[mine.form],AIM_FORM_LBL[other.form]));}
+  }
+  var parts=[[.4,typeS]];if(modelS!==null)parts.push([.35,modelS]);if(formS!==null)parts.push([.25,formS]);
+  var pw=0,pv=0;parts.forEach(function(x){pw+=x[0];pv+=x[0]*x[1];});
+  comp.ident=pv/pw;
+  if(typeS===1&&modelS===null&&!(a.prod||b.prod)&&!(a.sub&&b.sub))why.push('같은 종류(‘'+a.typeLabel+'’)예요');
+
+  // ── 색상: 대표색끼리 비교. 다른 색이 함께 적혀 있으면 부분 일치 ──
+  var ca=a.color,cb=b.color;
+  if(ca.primary&&cb.primary){
+    var cs=aimColorNear(ca.primary,cb.primary),shared=ca.order.filter(function(k){return cb.all[k];});
+    var mineC=mine.color,otherC=other.color;
+    if(cs>=1){comp.color=1;evidence=true;why.push('색상 ‘'+ca.all[ca.primary]+'’이(가) 같아요');}
+    else if(cs>=.3){comp.color=cs;mult*=.85;warn.push('색상이 비슷한 계열이에요 ('+pair(mineC.all[mineC.primary],otherC.all[otherC.primary])+')');}
+    else if(shared.length){comp.color=.5;mult*=.8;warn.push('대표 색은 다르지만(‘'+mineC.all[mineC.primary]+'’ ↔ ‘'+otherC.all[otherC.primary]+'’) ‘'+ca.all[shared[0]]+'’이(가) 함께 적혀 있어요');}
+    else{comp.color=0;mult*=.55;conf.push('색상이 달라요 ('+pair(mineC.all[mineC.primary],otherC.all[otherC.primary])+')');}
+  }else warn.push('색상 정보가 '+(ca.primary||cb.primary?'한쪽에':'양쪽 모두')+' 없어 확인이 필요해요');
+
+  // ── 장소 ──
+  var qp=Object.keys(a.places),pp=Object.keys(b.places);
+  if(L.coords&&F.coords&&L.coords.lat!=null&&F.coords.lat!=null){
+    var m=aimMeters(L.coords,F.coords);comp.loc=Math.exp(-m/AIM_LOC_SCALE);
+    if(m<=300)why.push('지도 핀이 약 '+(m<30?'30m 이내':Math.round(m/10)*10+'m')+' 거리예요');
+    else if(m<=1000)warn.push('지도 핀이 약 '+Math.round(m/10)*10+'m 떨어져 있어요');
+    else warn.push('지도 핀이 약 '+Math.round(m/100)/10+'km 떨어져 있어요');
+  }else if(qp.length&&pp.length){
+    var same=qp.filter(function(k){return b.places[k];});
+    comp.loc=same.length?1:.1;
+    if(same.length)why.push('같은 장소(‘'+a.places[same[0]]+'’) 근처예요');
+    else warn.push('장소가 달라요 ('+pair(mine.places[Object.keys(mine.places)[0]],other.places[Object.keys(other.places)[0]])+')');
+  }else{
+    var ld=aimDice(aimBg(aimClean(aimLocText(L)).split(/\s+/).filter(function(w){return w.length>=2;})),
+                   aimBg(aimClean(aimLocText(F)).split(/\s+/).filter(function(w){return w.length>=2;})));
+    if(ld!==null)comp.loc=Math.min(.6,ld);else warn.push('장소 정보가 '+(aimLocText(L)||aimLocText(F)?'한쪽에':'양쪽 모두')+' 없어 확인이 필요해요');
+  }
+
+  // ── 날짜 (분실일 → 습득일) ──
+  if(a.dateState==='ok'&&b.dateState==='ok'){
+    var dd=aimDays(L.date,F.date);
+    if(dd<-AIM_EARLY_OK){setGate('date','습득일이 분실일보다 '+(-dd)+'일 앞서요');comp.date=0;}
+    else if(dd<-1){comp.date=.2;warn.push('습득일이 분실일보다 '+(-dd)+'일 앞서요. 날짜를 늦게 적었는지 확인해 보세요');}
+    else{
+      comp.date=dd<=1?1:dd<=3?.9:dd<=7?.75:dd<=14?.5:dd<=30?.3:dd<=60?.15:.05;
+      if(dd<=14)why.push(dd<=0?'분실일과 같은 날 습득됐어요':'분실 '+dd+'일 뒤에 습득됐어요');
+      else warn.push('분실 후 '+dd+'일이 지나 습득됐어요');
+    }
+  }else{
+    warn.push(a.dateState==='invalid'||b.dateState==='invalid'?'날짜가 올바르지 않아 비교하지 못했어요. 날짜를 확인해 주세요':'날짜 정보가 없어 확인이 필요해요');
+  }
+
+  // ── 설명(종류·색·장소·상황 말을 뺀 나머지 특징) ──
+  if(a.res.length&&b.res.length&&Object.keys(a.bg).length>=2&&Object.keys(b.bg).length>=2){
+    var d=aimDice(a.bg,b.bg)||0;comp.text=Math.min(1,d*1.3);
+    var sh=a.res.filter(function(w){return b.res.indexOf(w)>-1;});
+    if(sh.length&&comp.text>=.3){evidence=true;why.push('설명에 같은 특징이 있어요: ‘'+sh.slice(0,2).join('’, ‘')+'’');}
+  }
+
+  // ── 카테고리(참고용 낮은 비중) ──
+  if(q.category&&p.category)comp.cat=q.category===p.category?1:((q.category==='기타'||p.category==='기타')?.5:.1);
+
+  // ── 합산 ──
+  var total=0;
+  Object.keys(AIM_W).forEach(function(k){var s=comp[k];total+=AIM_W[k]*(s===null||s===undefined?AIM_UNKNOWN:s);});
+  total*=mult;
+  var raw=total*100;
+  var identOk=comp.ident>=AIM_MIN_IDENT||(uncertain&&comp.ident>=.55&&(fullDice||0)>=.5);
+  if(uncertain&&(fullDice||0)>=.5)evidence=true;
+  // 추천 조건: 제외 사유 없음 + 종류가 맞음 + 점수 기준 + 종류 말고도 겹치는 근거(제품·브랜드·색·하위 종류·설명)가 하나는 있어야 한다.
+  // 캠퍼스 안은 장소·날짜가 누구나 가까워서, 이 조건이 없으면 "같은 종류 = 추천"이 되어 버린다.
+  var ok=!gate&&identOk&&raw>=AIM_MIN_TOTAL&&evidence;
+  var exclMsg=gate?gate.msg:(!ok&&conf.length?conf[0]:(!ok&&!evidence&&identOk&&raw>=AIM_MIN_TOTAL?'종류 외에 겹치는 특징(색·브랜드·설명)이 없어요':null));
+  return {total:Math.round(raw),raw:raw,ok:ok,gate:gate,exclMsg:exclMsg,comp:comp,why:why,warn:conf.concat(warn),conf:conf,
+          uncertain:uncertain,sameType:sameType,evidence:evidence,used:AIM_W};
+}
+// 추천 후보(최대 TOP 3, 기준을 못 넘으면 채우지 않음)와, 같은 종류인데 제외된 후보(이유 포함)를 함께 돌려준다.
+// q 가 분실물이면 습득물 중에서, 습득물이면 분실물 중에서 찾는다.
+function aimRankFull(q,posts,me){
+  var want=(q.type||'lost')!=='found'?'found':'lost',aq=aimAnalyze(q);
+  var pool=posts.filter(function(p){return p.type===want&&p.status==='active'&&p.author!==me&&p.id!==q.id;})
+    .map(function(p){return {post:p,r:aimScore(q,p,aq)};});
+  var byScore=function(a,b){return b.r.raw-a.r.raw||String(b.post.date).localeCompare(String(a.post.date));};
+  return {
+    want:want,
+    top:pool.filter(function(x){return x.r.ok;}).sort(byScore).slice(0,AIM_TOP),
+    excluded:pool.filter(function(x){return !x.r.ok&&x.r.sameType&&x.r.exclMsg;}).sort(byScore).slice(0,2)
+  };
+}
+function aimRank(q,posts,me){return aimRankFull(q,posts,me).top;}
+// ==AI-MATCH-END==
+
+// ── 비슷한 글 찾기(유사도 매칭) 화면 ──
+var AIM_LBL={ident:'종류·모델',color:'색상',loc:'장소',date:'날짜',text:'설명',cat:'카테고리'};
+function aimLabel(type,short){
+  return type==='found'?(short?'분실 글 찾기':'이 물건을 찾는 분실 글 찾기'):(short?'습득물 찾기':'비슷한 습득물 찾기');
+}
+function aimThumb(o){
+  return o.img?'<div class="ai-th"><img src="'+esc(o.img)+'" alt=""></div>':'<div class="ai-th ai-th-e">'+ic(CE[o.category]||'package')+'</div>';
+}
+function syncAiBtn(){
+  var b=document.getElementById('ai-find-btn');if(!b)return;
+  b.innerHTML=ic('search')+' 등록 전에 '+aimLabel(ST.regType);
+}
+function openAiFromForm(){
+  var title=document.getElementById('fn').value.trim();
+  if(!title){toast('물품명을 먼저 입력해 주세요');return;}
+  var coords=ST.mapCoords?Object.assign({},ST.mapCoords,{detail:document.getElementById('map-detail').value.trim()}):null;
+  openAi({id:ST.editId||null,type:ST.regType,title:title,category:document.getElementById('fcat').value,desc:document.getElementById('fdesc').value.trim(),
+          date:document.getElementById('fdate').value,coords:coords,location:(coords&&(coords.detail||coords.addr))||'',img:ST.photoUrl||null});
+}
+function openAiFromPost(id){
+  var p=ST.posts.find(function(x){return x.id===id;});if(!p)return;
+  closeDet();openAi(p);
+}
+function openAi(q,opt){
+  ST.aiQ=q;ST.aiOpt=opt||{};renderAi();
+  document.getElementById('ai-scr').classList.add('on');
+  document.getElementById('ai-body').scrollTop=0;
+  document.querySelector('.fab-wrap').style.display='none';
+}
+function closeAi(){
+  document.getElementById('ai-scr').classList.remove('on');
+  var busy=['reg-ov','det-ov','profile-scr','chatlist-scr','chat-scr','support-scr'].some(function(id){
+    return document.getElementById(id).classList.contains('on');});
+  if(!busy)document.querySelector('.fab-wrap').style.display='';
+}
+// 등록 직후: 비슷한 글이 있으면 바로 보여 준다(없으면 조용히 넘어간다)
+function aimAfterPost(np){
+  if(!np||np.status!=='active')return false;
+  var rk=aimRankFull(np,ST.posts,ST.me);
+  if(!rk.top.length)return false;
+  openAi(np,{posted:true,count:rk.top.length});return true;
+}
+function renderAi(){
+  var q=ST.aiQ,opt=ST.aiOpt||{},el=document.getElementById('ai-body'),h='';
+  var isLost=(q.type||'lost')!=='found',rk=aimRankFull(q,ST.posts,ST.me),res=rk.top;
+  document.getElementById('ai-title').textContent=aimLabel(q.type);
+  if(opt.posted)h+='<div class="ai-note ok">'+ic('check')+' 게시물이 등록됐어요. '+(isLost?'비슷한 습득물':'이 물건을 찾는 분실 글')+' '+res.length+'건이 있어 먼저 보여 드려요.</div>';
+  h+='<div class="ai-note">'+ic('search')+' 물품 종류·브랜드·모델·색상·장소·날짜·설명을 비교해요. 사진은 아직 비교하지 않아요.</div>';
+  h+='<div class="ai-q">'+aimThumb(q)+'<div class="ai-q-b"><div class="badges"><span class="badge '+(isLost?'b-lost':'b-found')+'">내 글 · '+(isLost?'분실물':'습득물')+'</span>'
+    +(q.category?'<span class="badge b-cat">'+esc(q.category)+'</span>':'')+'</div>'
+    +'<div class="ai-q-n">'+esc(q.title)+'</div>'
+    +'<div class="ai-q-m"><span class="mi">'+ic('calendar')+esc(q.date||'날짜 없음')+'</span><span class="mi">'+ic('map-pin')+esc(q.location||'위치 미입력')+'</span></div></div></div>';
+  if(!res.length){
+    h+='<div class="ai-empty">'+ic('search')+'<div class="ai-empty-t">'+(isLost?'비슷한 습득물을 찾지 못했어요':'이 물건을 찾는 분실 글을 찾지 못했어요')+'</div>'
+      +'<div class="ai-empty-s">지금 올라온 글 중에는 종류·색상·날짜가 맞는 게 없어요.<br>물품명에 브랜드·모델·색을 적고 지도에 위치를 표시하면 더 정확히 찾을 수 있어요.<br>새 글이 올라오면 다시 찾아보세요.</div></div>';
+  }else{
+    h+='<div class="ai-h">'+(isLost?'비슷한 습득물':'이 물건을 찾는 분실 글')+' <span class="n">'+res.length+'건</span></div>';
+    res.forEach(function(x,i){
+      var p=x.post,r=x.r,lv=r.total>=75?['ok','꽤 비슷해요']:r.total>=65?['','비슷해요']:['warn','일부 비슷해요 · 확인이 필요해요'];
+      h+='<div class="ai-card" onclick="openDet('+p.id+')">'
+        +'<div class="ai-top"><div class="ai-rank">'+aimThumb(p)+'<b>'+(i+1)+'</b></div>'
+        +'<div class="ai-q-b"><div class="badges"><span class="badge '+(p.type==='lost'?'b-lost':'b-found')+'">'+(p.type==='lost'?'분실물':'습득물')+'</span><span class="badge b-cat">'+esc(p.category)+'</span></div>'
+        +'<div class="ai-nm">'+esc(p.title)+'</div>'
+        +'<div class="ai-q-m"><span class="mi">'+ic('calendar')+fd(p.date)+'</span><span class="mi">'+ic('map-pin')+esc(p.location)+'</span></div></div></div>'
+        +'<div class="ai-sc"><div class="ai-bar"><i style="width:'+r.total+'%"></i></div><div class="ai-num">유사도 '+r.total+'</div></div>'
+        +'<div class="ai-lv '+lv[0]+'">'+lv[1]+'</div>'
+        +(r.why.length?'<ul class="ai-rs">'+r.why.slice(0,3).map(function(t){return '<li>'+ic('check')+esc(t)+'</li>';}).join('')+'</ul>':'')
+        +(r.warn.length?'<ul class="ai-rs warn">'+r.warn.slice(0,3).map(function(t){return '<li>'+ic('eye')+esc(t)+'</li>';}).join('')+'</ul>':'')
+        +'<details class="ai-det" onclick="event.stopPropagation()"><summary>점수 자세히</summary><div class="ai-chips">'
+        +Object.keys(AIM_LBL).map(function(k){var v=r.comp[k];
+          return v===null||v===undefined?'<span class="ai-chip off">'+AIM_LBL[k]+' 정보 없음</span>':'<span class="ai-chip">'+AIM_LBL[k]+' '+Math.round(v*100)+'</span>';}).join('')
+        +'<span class="ai-chip off">사진 미비교</span></div></details>'
+        +'</div>';
+    });
+  }
+  if(rk.excluded.length){
+    h+='<div class="ai-h" style="margin-top:18px">비슷해 보이지만 제외한 글</div><ul class="ai-ex">'
+      +rk.excluded.map(function(x){return '<li onclick="openDet('+x.post.id+')"><b>'+esc(x.post.title)+'</b><span>'+esc(x.r.exclMsg)+'</span></li>';}).join('')+'</ul>';
+  }
+  h+='<div class="ai-foot">유사도는 적힌 정보가 얼마나 비슷한지 보여 주는 참고 값이에요. 같은 물건일 확률이 아니니 카드를 눌러 내용을 확인하고 채팅으로 특징을 직접 물어보세요.</div>';
+  el.innerHTML=h;
+}
+
 // ── 고객센터 ──
 // 접수는 API.createInquiry(유형·내용·캡처), 목록은 API.inquiries. 답변은 팀이 DB(reply 칸)에 적고 Realtime/재조회로 반영.
 var SP_KINDS={bug:'오류·버그',inconvenience:'불편사항',suggestion:'개선 제안',report:'신고',other:'기타'};
