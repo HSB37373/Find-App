@@ -186,6 +186,10 @@ def init_db():
         # 예전 DB 에는 채팅 사진 칸이 없다
         if "img" not in [c[1] for c in con.execute("pragma table_info(chat_messages)")]:
             con.execute("alter table chat_messages add column img text")
+        # 예전 DB 에는 동의 기록 칸이 없다 (가입 때 동의한 약관 버전·시각·항목 JSON)
+        for t in ("users", "pending_signups"):
+            if "consent" not in [c[1] for c in con.execute(f"pragma table_info({t})")]:
+                con.execute(f"alter table {t} add column consent text")
         now = time.time()
         con.execute("delete from sessions where expires_at < ?", (now,))
         con.execute("delete from pending_signups where expires_at < ?", (now - 86400,))
@@ -409,6 +413,19 @@ class SignupIn(BaseModel):
     email: str
     nickname: str
     password: str
+    consent: dict | None = None   # {"version": "...", "at": "...", "items": ["terms","privacy","content"]}
+
+
+CONSENT_REQUIRED = {"terms", "privacy", "content"}   # 이용약관 · 개인정보 수집이용 · 사진/채팅 저장 안내
+
+
+def check_consent(c):
+    """필수 동의 항목이 모두 들어 있어야 가입할 수 있다. 기록용 JSON 문자열을 돌려준다."""
+    items = set(c.get("items") or []) if isinstance(c, dict) else set()
+    if not CONSENT_REQUIRED <= items:
+        raise err(400, "필수 약관에 모두 동의해 주세요.", "agree")
+    return json.dumps({"version": str(c.get("version", ""))[:32], "at": str(c.get("at", ""))[:40],
+                       "items": sorted(items & CONSENT_REQUIRED)}, ensure_ascii=False)
 
 
 class VerifyIn(BaseModel):
@@ -450,6 +467,7 @@ def signup(body: SignupIn, request: Request):
         raise err(400, "닉네임은 한글·영문·숫자 2~12자로 정해 주세요.", "nick")
     if not 6 <= len(pw) <= 72:
         raise err(400, "비밀번호는 6~72자로 정해 주세요.", "pw")
+    consent = check_consent(body.consent)
     now = time.time()
     code = f"{secrets.randbelow(10 ** 6):06d}"
     with db() as con:
@@ -459,8 +477,8 @@ def signup(body: SignupIn, request: Request):
         pend = con.execute("select sent_at from pending_signups where email = ?", (email,)).fetchone()
         if pend and now - pend["sent_at"] < CODE_COOLDOWN:
             raise err(429, f"{int(CODE_COOLDOWN - (now - pend['sent_at'])) + 1}초 뒤에 다시 시도해 주세요.")
-        con.execute("insert or replace into pending_signups(email,student_id,nickname,pw_hash,code_hash,attempts,sent_at,expires_at)"
-                    " values(?,?,?,?,?,0,?,?)", (email, sid, nick, hash_pw(pw), code_hash(email, code), now, now + CODE_TTL))
+        con.execute("insert or replace into pending_signups(email,student_id,nickname,pw_hash,code_hash,attempts,sent_at,expires_at,consent)"
+                    " values(?,?,?,?,?,0,?,?,?)", (email, sid, nick, hash_pw(pw), code_hash(email, code), now, now + CODE_TTL, consent))
     mail_budget(email, request)
     send_code(email, code)
     return code_response(email, code)
@@ -506,8 +524,8 @@ def verify(body: VerifyIn, request: Request):
             con.commit()
             raise HTTPException(409, {"msg": "그사이 다른 사람이 같은 학번이나 닉네임으로 가입했어요. 가입 정보를 다시 입력해 주세요.",
                                       "fields": taken})
-        cur = con.execute("insert into users(student_id, email, nickname, pw_hash) values(?,?,?,?)",
-                          (p["student_id"], email, p["nickname"], p["pw_hash"]))
+        cur = con.execute("insert into users(student_id, email, nickname, pw_hash, consent) values(?,?,?,?,?)",
+                          (p["student_id"], email, p["nickname"], p["pw_hash"], p["consent"]))
         con.execute("delete from pending_signups where email = ?", (email,))
         token = new_session(con, cur.lastrowid)
         con.commit()

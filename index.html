@@ -322,6 +322,35 @@
     .nf-ic .ic{width:18px;height:18px;}
     .nf-b{flex:1;min-width:0;} .nf-t{font-size:13.5px;line-height:1.5;word-break:break-word;} .nf-t b{font-weight:700;}
     .nf-m{font-size:12px;color:var(--ink-3);margin-top:4px;display:flex;gap:8px;flex-wrap:wrap;}
+    /* 가입 동의 · 약관 화면 · 신고 */
+    .consent-box{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:6px 12px;margin:4px 0 12px;}
+    .consent-row{display:flex;align-items:center;gap:10px;padding:9px 0;font-size:13.5px;color:var(--ink);cursor:pointer;}
+    .consent-row+.consent-row{border-top:1px solid var(--line);}
+    .consent-row input{width:19px;height:19px;margin:0;accent-color:var(--brand);flex:none;cursor:pointer;}
+    .consent-row span{flex:1;} .consent-row b{flex:1;font-weight:700;}
+    .consent-row .req{font-weight:700;margin-right:2px;}
+    .consent-view{font-size:12px;color:var(--brand);font-weight:600;text-decoration:underline;text-underline-offset:2px;flex:none;}
+    .consent-note{font-size:11.5px;color:var(--ink-3);line-height:1.5;margin:-4px 2px 12px;}
+    .policy-scr{position:fixed;inset:0;max-width:560px;margin:0 auto;background:var(--bg);display:none;flex-direction:column;z-index:10010;}
+    .policy-scr.on{display:flex;}
+    .pl-tabs{padding:10px 16px 0;} .pl-tabs .tab{font-size:13px;padding:7px 10px;}
+    .pl-body{flex:1;overflow-y:auto;padding:12px 16px 32px;font-size:14px;line-height:1.65;color:var(--ink);}
+    .pl-body h3{font-size:15px;margin:18px 0 6px;} .pl-body h3:first-child{margin-top:4px;}
+    .pl-body p{margin:0 0 8px;} .pl-body ul{margin:0 0 8px;padding-left:18px;} .pl-body li{margin:2px 0;}
+    .pl-body .pl-meta{font-size:12px;color:var(--ink-3);margin-bottom:10px;}
+    .pl-body table{width:100%;border-collapse:collapse;font-size:12.5px;margin:4px 0 10px;}
+    .pl-body th,.pl-body td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;} .pl-body th{background:var(--chip);font-weight:600;}
+    .pl-tbl{overflow-x:auto;}
+    .report-scr{position:fixed;inset:0;max-width:560px;margin:0 auto;background:var(--bg);display:none;flex-direction:column;z-index:2700;}
+    .report-scr.on{display:flex;}
+    .rp-target{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;margin-bottom:14px;}
+    .rp-target .nf-ic{background:var(--bad-soft);color:var(--bad);}
+    .rp-target-t{font-size:14.5px;font-weight:700;} .rp-target-s{font-size:12.5px;color:var(--ink-2);margin-top:2px;}
+    .rp-note{font-size:12.5px;color:var(--ink-2);line-height:1.55;background:var(--warn-soft);color:var(--warn);border-radius:var(--radius);padding:10px 12px;margin-bottom:12px;}
+    .rp-submit{background:var(--bad);}
+    .act-report{flex:0 0 auto;min-width:56px;}
+    .chat-report-btn{margin-right:6px;color:var(--bad);background:var(--bad-soft);}
+    .prof-report{margin-left:auto;color:var(--bad);}
     .support-scr{position:fixed;inset:0;max-width:560px;margin:0 auto;background:var(--bg);display:none;flex-direction:column;z-index:2500;}
     .support-scr.on{display:flex;}
     .sp-body{flex:1;overflow-y:auto;padding:14px 16px 32px;}
@@ -731,6 +760,14 @@
                  autocomplete="new-password" onkeydown="if(event.key==='Enter')doSignup()">
           <div class="auth-err" id="su-pw-err">비밀번호가 일치하지 않습니다.</div>
         </div>
+        <div class="consent-box" id="su-consent">
+          <label class="consent-row"><input type="checkbox" id="su-agree-all" onchange="consentAll(this.checked)"><b>전체 동의</b></label>
+          <label class="consent-row"><input type="checkbox" class="su-agree" id="su-agree-terms" onchange="consentSync()"><span><span class="req">[필수]</span> 서비스 이용약관 동의</span><button type="button" class="consent-view" onclick="event.preventDefault();openPolicy('terms')">보기</button></label>
+          <label class="consent-row"><input type="checkbox" class="su-agree" id="su-agree-privacy" onchange="consentSync()"><span><span class="req">[필수]</span> 개인정보 수집·이용 동의</span><button type="button" class="consent-view" onclick="event.preventDefault();openPolicy('privacy')">보기</button></label>
+          <label class="consent-row"><input type="checkbox" class="su-agree" id="su-agree-content" onchange="consentSync()"><span><span class="req">[필수]</span> 게시물 사진·채팅 내용이 서버에 저장되는 것에 동의</span><button type="button" class="consent-view" onclick="event.preventDefault();openPolicy('content')">보기</button></label>
+          <div class="auth-err" id="su-agree-err">필수 항목에 모두 동의해 주세요.</div>
+        </div>
+        <div class="consent-note">동의 내용은 설정 › 이용약관·개인정보 처리방침에서 언제든 다시 볼 수 있어요. 올린 사진과 채팅은 게시물·채팅방을 삭제하면 함께 지워지고, 계정 삭제는 고객센터로 요청할 수 있어요.</div>
         <button class="auth-btn" id="su-btn" onclick="doSignup()">인증 코드 받기</button>
         <div class="auth-sw" onclick="switchAuthTab('login')">
           이미 계정이 있으신가요? <span>로그인</span>
@@ -1035,6 +1072,7 @@
         <div class="chat-prof-hint">프로필 보기 ›</div>
       </div>
     </div>
+    <button class="chat-leave-btn chat-report-btn" onclick="openReportFromChat()" title="이 사용자 신고">신고</button>
     <button class="chat-leave-btn" onclick="leaveChat()">나가기</button>
   </div>
   <div class="chat-msgs" id="chat-msgs"></div>
@@ -1070,6 +1108,11 @@
       <div class="menu-item-icon"><i data-ic="moon"></i></div>
       <div class="menu-item-label">다크 모드<small>화면을 어둡게 보여요</small></div>
       <span class="menu-onoff" id="theme-onoff">OFF</span><span class="sw" id="theme-sw"></span>
+    </div>
+    <div class="menu-item" onclick="closeMenu();openPolicy('privacy')">
+      <div class="menu-item-icon"><i data-ic="shield"></i></div>
+      <div class="menu-item-label">이용약관·개인정보 처리방침<small>가입 때 동의한 내용 · 사진·채팅 저장 안내</small></div>
+      <span class="menu-item-arr">›</span>
     </div>
     <div class="menu-item" onclick="closeMenu();openSupport()">
       <div class="menu-item-icon"><i data-ic="heart-handshake"></i></div>
@@ -1110,6 +1153,37 @@
   <div class="mt-body" id="nf-body"></div>
 </div>
 
+<!-- 이용약관 · 개인정보 처리방침 · 사진/채팅 저장 안내 -->
+<div class="policy-scr" id="policy-scr">
+  <div class="chat-hd">
+    <button class="chat-back" onclick="closePolicy()">←</button>
+    <div style="flex:1"><div class="chat-nm" id="pl-title">개인정보 처리방침</div></div>
+  </div>
+  <div class="pl-tabs"><div class="tabs" role="tablist" id="pl-tabs"></div></div>
+  <div class="pl-body" id="pl-body"></div>
+</div>
+<!-- 신고 -->
+<div class="report-scr" id="report-scr">
+  <div class="chat-hd">
+    <button class="chat-back" onclick="closeReport()">←</button>
+    <div style="flex:1"><div class="chat-nm">신고하기</div></div>
+  </div>
+  <div class="sp-body">
+    <div class="rp-target" id="rp-target"></div>
+    <div class="fg"><div class="fl">신고 사유 <span class="req">*</span></div><div class="sp-kinds" id="rp-kinds"></div></div>
+    <div class="fg"><div class="fl">자세한 내용 <span class="req">*</span></div>
+      <textarea class="fi" id="rp-body" rows="4" maxlength="700" placeholder="무슨 일이 있었는지 적어 주세요 (10자 이상). 날짜·장소·대화 내용 등 구체적일수록 빨리 처리돼요"
+                oninput="document.getElementById('rp-cnt').textContent=this.value.length"></textarea>
+      <div class="cc"><span id="rp-cnt">0</span>/700</div></div>
+    <div class="fg"><div class="fl">증거 캡처 <small style="font-weight:500;color:var(--ink-3)">선택 · 채팅 화면 등</small></div>
+      <div class="sp-shot" id="rp-shot"></div>
+      <input type="file" id="rp-file" accept="image/*" hidden onchange="handleReportShot(this)"></div>
+    <div class="rp-note">허위 신고는 신고자에게 불이익이 있을 수 있어요. 약속 불이행·연락 두절처럼 거래 과정의 문제는 거래가 끝난 뒤 <b>매너 평가(아쉬운 점)</b>로도 남겨 주세요. 매너온도에 바로 반영돼요.</div>
+    <button class="sp-submit rp-submit" id="rp-submit" onclick="submitReport()">신고 접수</button>
+    <div class="ai-foot">접수된 신고는 찾았대 팀이 확인하고 경고·게시물 삭제·이용 제한 등을 결정해요. 처리 결과는 설정 › 고객센터 › 내 문의 내역에서 답변으로 알려 드려요.</div>
+  </div>
+</div>
+
 <div class="support-scr" id="support-scr">
   <div class="chat-hd">
     <button class="chat-back" onclick="closeSupport()">←</button>
@@ -1135,6 +1209,7 @@
   <div class="chat-hd">
     <button class="chat-back" onclick="closeProfile()">←</button>
     <div style="flex:1"><div class="chat-nm">프로필</div></div>
+    <button class="chat-leave-btn chat-report-btn prof-report" id="prof-report-btn" onclick="openReport({user:ST.profAuthor})" hidden>신고</button>
   </div>
   <div class="prof-body">
     <div class="prof-hd-section">
@@ -1176,7 +1251,7 @@
 
 <script>
 // 선 아이콘: Lucide (ISC 라이선스, lucide-static 0.460.0) — 이모지 대신 쓰는 통일된 아이콘
-var ICONS={"bell-off":"<path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M17 17H4a1 1 0 0 1-.74-1.673C4.59 13.956 6 12.499 6 8a6 6 0 0 1 .258-1.742\"/><path d=\"m2 2 20 20\"/><path d=\"M8.668 3.01A6 6 0 0 1 18 8c0 2.687.77 4.653 1.707 6.05\"/>","bell":"<path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/>","list":"<path d=\"M3 12h.01\"/> <path d=\"M3 18h.01\"/> <path d=\"M3 6h.01\"/> <path d=\"M8 12h13\"/> <path d=\"M8 18h13\"/> <path d=\"M8 6h13\"/>","camera":"<path d=\"M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z\"/> <circle cx=\"12\" cy=\"13\" r=\"3\"/>","image":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" ry=\"2\"/> <circle cx=\"9\" cy=\"9\" r=\"2\"/> <path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"/>","home":"<path d=\"m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/> <polyline points=\"9 22 9 12 15 12 15 22\"/>","plus":"<path d=\"M5 12h14\"/> <path d=\"M12 5v14\"/>","moon":"<path d=\"M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z\"/>","sun":"<circle cx=\"12\" cy=\"12\" r=\"4\"/> <path d=\"M12 2v2\"/> <path d=\"M12 20v2\"/> <path d=\"m4.93 4.93 1.41 1.41\"/> <path d=\"m17.66 17.66 1.41 1.41\"/> <path d=\"M2 12h2\"/> <path d=\"M20 12h2\"/> <path d=\"m6.34 17.66-1.41 1.41\"/> <path d=\"m19.07 4.93-1.41 1.41\"/>","building-2":"<path d=\"M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z\"/> <path d=\"M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2\"/> <path d=\"M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2\"/> <path d=\"M10 6h4\"/> <path d=\"M10 10h4\"/> <path d=\"M10 14h4\"/> <path d=\"M10 18h4\"/>","calendar":"<path d=\"M8 2v4\"/> <path d=\"M16 2v4\"/> <rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/> <path d=\"M3 10h18\"/>","check":"<path d=\"M20 6 9 17l-5-5\"/>","clipboard-list":"<rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\"/> <path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\"/> <path d=\"M12 11h4\"/> <path d=\"M12 16h4\"/> <path d=\"M8 11h.01\"/> <path d=\"M8 16h.01\"/>","compass":"<path d=\"m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z\"/> <circle cx=\"12\" cy=\"12\" r=\"10\"/>","credit-card":"<rect width=\"20\" height=\"14\" x=\"2\" y=\"5\" rx=\"2\"/> <line x1=\"2\" x2=\"22\" y1=\"10\" y2=\"10\"/>","crown":"<path d=\"M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z\"/> <path d=\"M5 21h14\"/>","dumbbell":"<path d=\"M14.4 14.4 9.6 9.6\"/> <path d=\"M18.657 21.485a2 2 0 1 1-2.829-2.828l-1.767 1.768a2 2 0 1 1-2.829-2.829l6.364-6.364a2 2 0 1 1 2.829 2.829l-1.768 1.767a2 2 0 1 1 2.828 2.829z\"/> <path d=\"m21.5 21.5-1.4-1.4\"/> <path d=\"M3.9 3.9 2.5 2.5\"/> <path d=\"M6.404 12.768a2 2 0 1 1-2.829-2.829l1.768-1.767a2 2 0 1 1-2.828-2.829l2.828-2.828a2 2 0 1 1 2.829 2.828l1.767-1.768a2 2 0 1 1 2.829 2.829z\"/>","eye":"<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\"/> <circle cx=\"12\" cy=\"12\" r=\"3\"/>","gift":"<rect x=\"3\" y=\"8\" width=\"18\" height=\"4\" rx=\"1\"/> <path d=\"M12 8v13\"/> <path d=\"M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7\"/> <path d=\"M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5\"/>","handshake":"<path d=\"m11 17 2 2a1 1 0 1 0 3-3\"/> <path d=\"m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4\"/> <path d=\"m21 3 1 11h-2\"/> <path d=\"M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3\"/> <path d=\"M3 4h8\"/>","heart-handshake":"<path d=\"M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z\"/> <path d=\"M12 5 9.04 7.96a2.17 2.17 0 0 0 0 3.08c.82.82 2.13.85 3 .07l2.07-1.9a2.82 2.82 0 0 1 3.79 0l2.96 2.66\"/> <path d=\"m18 15-2-2\"/> <path d=\"m15 18-2-2\"/>","heart":"<path d=\"M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z\"/>","image-plus":"<path d=\"M16 5h6\"/> <path d=\"M19 2v6\"/> <path d=\"M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5\"/> <path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"/> <circle cx=\"9\" cy=\"9\" r=\"2\"/>","inbox":"<polyline points=\"22 12 16 12 14 15 10 15 8 12 2 12\"/> <path d=\"M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z\"/>","locate-fixed":"<line x1=\"2\" x2=\"5\" y1=\"12\" y2=\"12\"/> <line x1=\"19\" x2=\"22\" y1=\"12\" y2=\"12\"/> <line x1=\"12\" x2=\"12\" y1=\"2\" y2=\"5\"/> <line x1=\"12\" x2=\"12\" y1=\"19\" y2=\"22\"/> <circle cx=\"12\" cy=\"12\" r=\"7\"/> <circle cx=\"12\" cy=\"12\" r=\"3\"/>","lock":"<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\"/> <path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/>","map-pin":"<path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\"/> <circle cx=\"12\" cy=\"10\" r=\"3\"/>","map":"<path d=\"M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z\"/> <path d=\"M15 5.764v15\"/> <path d=\"M9 3.236v15\"/>","menu":"<line x1=\"4\" x2=\"20\" y1=\"12\" y2=\"12\"/> <line x1=\"4\" x2=\"20\" y1=\"6\" y2=\"6\"/> <line x1=\"4\" x2=\"20\" y1=\"18\" y2=\"18\"/>","message-circle":"<path d=\"M7.9 20A9 9 0 1 0 4 16.1L2 22Z\"/>","package-open":"<path d=\"M12 22v-9\"/> <path d=\"M15.17 2.21a1.67 1.67 0 0 1 1.63 0L21 4.57a1.93 1.93 0 0 1 0 3.36L8.82 14.79a1.655 1.655 0 0 1-1.64 0L3 12.43a1.93 1.93 0 0 1 0-3.36z\"/> <path d=\"M20 13v3.87a2.06 2.06 0 0 1-1.11 1.83l-6 3.08a1.93 1.93 0 0 1-1.78 0l-6-3.08A2.06 2.06 0 0 1 4 16.87V13\"/> <path d=\"M21 12.43a1.93 1.93 0 0 0 0-3.36L8.83 2.2a1.64 1.64 0 0 0-1.63 0L3 4.57a1.93 1.93 0 0 0 0 3.36l12.18 6.86a1.636 1.636 0 0 0 1.63 0z\"/>","package":"<path d=\"M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z\"/> <path d=\"M12 22V12\"/> <path d=\"m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7\"/> <path d=\"m7.5 4.27 9 5.15\"/>","party-popper":"<path d=\"M5.8 11.3 2 22l10.7-3.79\"/> <path d=\"M4 3h.01\"/> <path d=\"M22 8h.01\"/> <path d=\"M15 2h.01\"/> <path d=\"M22 20h.01\"/> <path d=\"m22 2-2.24.75a2.9 2.9 0 0 0-1.96 3.12c.1.86-.57 1.63-1.45 1.63h-.38c-.86 0-1.6.6-1.76 1.44L14 10\"/> <path d=\"m22 13-.82-.33c-.86-.34-1.82.2-1.98 1.11c-.11.7-.72 1.22-1.43 1.22H17\"/> <path d=\"m11 2 .33.82c.34.86-.2 1.82-1.11 1.98C9.52 4.9 9 5.52 9 6.23V7\"/> <path d=\"M11 13c1.93 1.93 2.83 4.17 2 5-.83.83-3.07-.07-5-2-1.93-1.93-2.83-4.17-2-5 .83-.83 3.07.07 5 2Z\"/>","pencil":"<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"/> <path d=\"m15 5 4 4\"/>","school":"<path d=\"M14 22v-4a2 2 0 1 0-4 0v4\"/> <path d=\"m18 10 3.447 1.724a1 1 0 0 1 .553.894V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-7.382a1 1 0 0 1 .553-.894L6 10\"/> <path d=\"M18 5v17\"/> <path d=\"m4 6 7.106-3.553a2 2 0 0 1 1.788 0L20 6\"/> <path d=\"M6 5v17\"/> <circle cx=\"12\" cy=\"9\" r=\"2\"/>","search":"<circle cx=\"11\" cy=\"11\" r=\"8\"/> <path d=\"m21 21-4.3-4.3\"/>","send":"<path d=\"M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z\"/> <path d=\"m21.854 2.147-10.94 10.939\"/>","shield":"<path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\"/>","shirt":"<path d=\"M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z\"/>","smartphone":"<rect width=\"14\" height=\"20\" x=\"5\" y=\"2\" rx=\"2\" ry=\"2\"/> <path d=\"M12 18h.01\"/>","sprout":"<path d=\"M7 20h10\"/> <path d=\"M10 20c5.5-2.5.8-6.4 3-10\"/> <path d=\"M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z\"/> <path d=\"M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z\"/>","square-check":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/> <path d=\"m9 12 2 2 4-4\"/>","square-pen":"<path d=\"M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7\"/> <path d=\"M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z\"/>","square":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/>","star":"<path d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z\"/>","thermometer":"<path d=\"M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z\"/>","thumbs-down":"<path d=\"M17 14V2\"/> <path d=\"M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z\"/>","thumbs-up":"<path d=\"M7 10v12\"/> <path d=\"M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z\"/>","trash-2":"<path d=\"M3 6h18\"/> <path d=\"M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6\"/> <path d=\"M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2\"/> <line x1=\"10\" x2=\"10\" y1=\"11\" y2=\"17\"/> <line x1=\"14\" x2=\"14\" y1=\"11\" y2=\"17\"/>","user":"<path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\"/> <circle cx=\"12\" cy=\"7\" r=\"4\"/>","wallet":"<path d=\"M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1\"/> <path d=\"M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4\"/>"};
+var ICONS={"flag":"<path d=\"M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-7.333-2q-2 0-3.067.8\"/>","bell-off":"<path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M17 17H4a1 1 0 0 1-.74-1.673C4.59 13.956 6 12.499 6 8a6 6 0 0 1 .258-1.742\"/><path d=\"m2 2 20 20\"/><path d=\"M8.668 3.01A6 6 0 0 1 18 8c0 2.687.77 4.653 1.707 6.05\"/>","bell":"<path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/>","list":"<path d=\"M3 12h.01\"/> <path d=\"M3 18h.01\"/> <path d=\"M3 6h.01\"/> <path d=\"M8 12h13\"/> <path d=\"M8 18h13\"/> <path d=\"M8 6h13\"/>","camera":"<path d=\"M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z\"/> <circle cx=\"12\" cy=\"13\" r=\"3\"/>","image":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" ry=\"2\"/> <circle cx=\"9\" cy=\"9\" r=\"2\"/> <path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"/>","home":"<path d=\"m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/> <polyline points=\"9 22 9 12 15 12 15 22\"/>","plus":"<path d=\"M5 12h14\"/> <path d=\"M12 5v14\"/>","moon":"<path d=\"M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z\"/>","sun":"<circle cx=\"12\" cy=\"12\" r=\"4\"/> <path d=\"M12 2v2\"/> <path d=\"M12 20v2\"/> <path d=\"m4.93 4.93 1.41 1.41\"/> <path d=\"m17.66 17.66 1.41 1.41\"/> <path d=\"M2 12h2\"/> <path d=\"M20 12h2\"/> <path d=\"m6.34 17.66-1.41 1.41\"/> <path d=\"m19.07 4.93-1.41 1.41\"/>","building-2":"<path d=\"M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z\"/> <path d=\"M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2\"/> <path d=\"M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2\"/> <path d=\"M10 6h4\"/> <path d=\"M10 10h4\"/> <path d=\"M10 14h4\"/> <path d=\"M10 18h4\"/>","calendar":"<path d=\"M8 2v4\"/> <path d=\"M16 2v4\"/> <rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/> <path d=\"M3 10h18\"/>","check":"<path d=\"M20 6 9 17l-5-5\"/>","clipboard-list":"<rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\"/> <path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\"/> <path d=\"M12 11h4\"/> <path d=\"M12 16h4\"/> <path d=\"M8 11h.01\"/> <path d=\"M8 16h.01\"/>","compass":"<path d=\"m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z\"/> <circle cx=\"12\" cy=\"12\" r=\"10\"/>","credit-card":"<rect width=\"20\" height=\"14\" x=\"2\" y=\"5\" rx=\"2\"/> <line x1=\"2\" x2=\"22\" y1=\"10\" y2=\"10\"/>","crown":"<path d=\"M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z\"/> <path d=\"M5 21h14\"/>","dumbbell":"<path d=\"M14.4 14.4 9.6 9.6\"/> <path d=\"M18.657 21.485a2 2 0 1 1-2.829-2.828l-1.767 1.768a2 2 0 1 1-2.829-2.829l6.364-6.364a2 2 0 1 1 2.829 2.829l-1.768 1.767a2 2 0 1 1 2.828 2.829z\"/> <path d=\"m21.5 21.5-1.4-1.4\"/> <path d=\"M3.9 3.9 2.5 2.5\"/> <path d=\"M6.404 12.768a2 2 0 1 1-2.829-2.829l1.768-1.767a2 2 0 1 1-2.828-2.829l2.828-2.828a2 2 0 1 1 2.829 2.828l1.767-1.768a2 2 0 1 1 2.829 2.829z\"/>","eye":"<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\"/> <circle cx=\"12\" cy=\"12\" r=\"3\"/>","gift":"<rect x=\"3\" y=\"8\" width=\"18\" height=\"4\" rx=\"1\"/> <path d=\"M12 8v13\"/> <path d=\"M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7\"/> <path d=\"M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5\"/>","handshake":"<path d=\"m11 17 2 2a1 1 0 1 0 3-3\"/> <path d=\"m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4\"/> <path d=\"m21 3 1 11h-2\"/> <path d=\"M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3\"/> <path d=\"M3 4h8\"/>","heart-handshake":"<path d=\"M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z\"/> <path d=\"M12 5 9.04 7.96a2.17 2.17 0 0 0 0 3.08c.82.82 2.13.85 3 .07l2.07-1.9a2.82 2.82 0 0 1 3.79 0l2.96 2.66\"/> <path d=\"m18 15-2-2\"/> <path d=\"m15 18-2-2\"/>","heart":"<path d=\"M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z\"/>","image-plus":"<path d=\"M16 5h6\"/> <path d=\"M19 2v6\"/> <path d=\"M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5\"/> <path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"/> <circle cx=\"9\" cy=\"9\" r=\"2\"/>","inbox":"<polyline points=\"22 12 16 12 14 15 10 15 8 12 2 12\"/> <path d=\"M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z\"/>","locate-fixed":"<line x1=\"2\" x2=\"5\" y1=\"12\" y2=\"12\"/> <line x1=\"19\" x2=\"22\" y1=\"12\" y2=\"12\"/> <line x1=\"12\" x2=\"12\" y1=\"2\" y2=\"5\"/> <line x1=\"12\" x2=\"12\" y1=\"19\" y2=\"22\"/> <circle cx=\"12\" cy=\"12\" r=\"7\"/> <circle cx=\"12\" cy=\"12\" r=\"3\"/>","lock":"<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\"/> <path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/>","map-pin":"<path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\"/> <circle cx=\"12\" cy=\"10\" r=\"3\"/>","map":"<path d=\"M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z\"/> <path d=\"M15 5.764v15\"/> <path d=\"M9 3.236v15\"/>","menu":"<line x1=\"4\" x2=\"20\" y1=\"12\" y2=\"12\"/> <line x1=\"4\" x2=\"20\" y1=\"6\" y2=\"6\"/> <line x1=\"4\" x2=\"20\" y1=\"18\" y2=\"18\"/>","message-circle":"<path d=\"M7.9 20A9 9 0 1 0 4 16.1L2 22Z\"/>","package-open":"<path d=\"M12 22v-9\"/> <path d=\"M15.17 2.21a1.67 1.67 0 0 1 1.63 0L21 4.57a1.93 1.93 0 0 1 0 3.36L8.82 14.79a1.655 1.655 0 0 1-1.64 0L3 12.43a1.93 1.93 0 0 1 0-3.36z\"/> <path d=\"M20 13v3.87a2.06 2.06 0 0 1-1.11 1.83l-6 3.08a1.93 1.93 0 0 1-1.78 0l-6-3.08A2.06 2.06 0 0 1 4 16.87V13\"/> <path d=\"M21 12.43a1.93 1.93 0 0 0 0-3.36L8.83 2.2a1.64 1.64 0 0 0-1.63 0L3 4.57a1.93 1.93 0 0 0 0 3.36l12.18 6.86a1.636 1.636 0 0 0 1.63 0z\"/>","package":"<path d=\"M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z\"/> <path d=\"M12 22V12\"/> <path d=\"m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7\"/> <path d=\"m7.5 4.27 9 5.15\"/>","party-popper":"<path d=\"M5.8 11.3 2 22l10.7-3.79\"/> <path d=\"M4 3h.01\"/> <path d=\"M22 8h.01\"/> <path d=\"M15 2h.01\"/> <path d=\"M22 20h.01\"/> <path d=\"m22 2-2.24.75a2.9 2.9 0 0 0-1.96 3.12c.1.86-.57 1.63-1.45 1.63h-.38c-.86 0-1.6.6-1.76 1.44L14 10\"/> <path d=\"m22 13-.82-.33c-.86-.34-1.82.2-1.98 1.11c-.11.7-.72 1.22-1.43 1.22H17\"/> <path d=\"m11 2 .33.82c.34.86-.2 1.82-1.11 1.98C9.52 4.9 9 5.52 9 6.23V7\"/> <path d=\"M11 13c1.93 1.93 2.83 4.17 2 5-.83.83-3.07-.07-5-2-1.93-1.93-2.83-4.17-2-5 .83-.83 3.07.07 5 2Z\"/>","pencil":"<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"/> <path d=\"m15 5 4 4\"/>","school":"<path d=\"M14 22v-4a2 2 0 1 0-4 0v4\"/> <path d=\"m18 10 3.447 1.724a1 1 0 0 1 .553.894V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-7.382a1 1 0 0 1 .553-.894L6 10\"/> <path d=\"M18 5v17\"/> <path d=\"m4 6 7.106-3.553a2 2 0 0 1 1.788 0L20 6\"/> <path d=\"M6 5v17\"/> <circle cx=\"12\" cy=\"9\" r=\"2\"/>","search":"<circle cx=\"11\" cy=\"11\" r=\"8\"/> <path d=\"m21 21-4.3-4.3\"/>","send":"<path d=\"M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z\"/> <path d=\"m21.854 2.147-10.94 10.939\"/>","shield":"<path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\"/>","shirt":"<path d=\"M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z\"/>","smartphone":"<rect width=\"14\" height=\"20\" x=\"5\" y=\"2\" rx=\"2\" ry=\"2\"/> <path d=\"M12 18h.01\"/>","sprout":"<path d=\"M7 20h10\"/> <path d=\"M10 20c5.5-2.5.8-6.4 3-10\"/> <path d=\"M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z\"/> <path d=\"M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z\"/>","square-check":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/> <path d=\"m9 12 2 2 4-4\"/>","square-pen":"<path d=\"M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7\"/> <path d=\"M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z\"/>","square":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/>","star":"<path d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z\"/>","thermometer":"<path d=\"M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z\"/>","thumbs-down":"<path d=\"M17 14V2\"/> <path d=\"M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z\"/>","thumbs-up":"<path d=\"M7 10v12\"/> <path d=\"M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z\"/>","trash-2":"<path d=\"M3 6h18\"/> <path d=\"M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6\"/> <path d=\"M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2\"/> <line x1=\"10\" x2=\"10\" y1=\"11\" y2=\"17\"/> <line x1=\"14\" x2=\"14\" y1=\"11\" y2=\"17\"/>","user":"<path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\"/> <circle cx=\"12\" cy=\"7\" r=\"4\"/>","wallet":"<path d=\"M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1\"/> <path d=\"M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4\"/>"};
 function ic(name,cls){return '<svg class="ic'+(cls?' '+cls:'')+'" viewBox="0 0 24 24" aria-hidden="true">'+(ICONS[name]||'')+'</svg>';}
 document.querySelectorAll('i[data-ic]').forEach(function(el){el.outerHTML=ic(el.dataset.ic,el.className);});
 // ══════════════════════════════════════════════════════════
@@ -1456,7 +1531,7 @@ function makeSupabaseApi(sb){
       var taken=['sid','email','nick'].filter(function(k){return c[k];});
       if(taken.length)throw {status:409,msg:'이미 가입된 정보가 있어요.',fields:taken};
       var r=await sb.auth.signUp({email:b.email,password:b.password,
-                                  options:{data:{student_id:b.student_id,nickname:b.nickname}}});
+                                  options:{data:{student_id:b.student_id,nickname:b.nickname,consent:b.consent||null}}});   // 동의 기록은 Auth 사용자 메타데이터에 남는다
       if(r.error)throw authFail(r.error,'pw');
       // 이미 인증까지 마친 이메일이면 Supabase 는 오류 대신 빈 identities 를 돌려줌
       if(r.data.user&&r.data.user.identities&&r.data.user.identities.length===0)
@@ -1611,9 +1686,12 @@ async function doSignup(){
   if(!NICK_RE.test(nm)){authErr('su-nm-err','닉네임은 한글·영문·숫자 2~12자로 정해 주세요.');return;}
   if(pw.length<6){authErr('su-pw-err','비밀번호는 6자 이상이어야 해요.');return;}
   if(pw!==pw2){authErr('su-pw-err','비밀번호가 일치하지 않습니다.');return;}
+  var agreed=consentItems();
+  if(agreed.length<CONSENT_REQUIRED.length){authErr('su-agree-err','필수 항목에 모두 동의해 주세요.');document.getElementById('su-consent').scrollIntoView({block:'center'});return;}
   setBusy('su-btn',true);
   try{
-    var r=await API.signup({student_id:sid,email:local+'@'+SCHOOL_EMAIL_DOMAIN,nickname:nm,password:pw});
+    var r=await API.signup({student_id:sid,email:local+'@'+SCHOOL_EMAIL_DOMAIN,nickname:nm,password:pw,
+                            consent:{version:POLICY_VERSION,at:new Date().toISOString(),items:agreed}});
     showVerify(r.email,r.dev_code);
   }catch(e){showSignupErr(e);}
   finally{setBusy('su-btn',false);}
@@ -1680,7 +1758,7 @@ async function doLogout(){
   stopChatPoll();stopRoomPoll();stopWatch();stopPostPoll();
   ST.me=''; ST.posts=[]; ST.rooms={}; ST.roomList=[]; ST.univ=''; ST.notif=null; syncBell();
   _viewedPosts.clear();
-  ['chat-scr','chatlist-scr','profile-scr','det-ov','menu-ov','notif-scr','ai-scr'].forEach(function(id){document.getElementById(id).classList.remove('on');});
+  ['chat-scr','chatlist-scr','profile-scr','det-ov','menu-ov','notif-scr','ai-scr','report-scr'].forEach(function(id){document.getElementById(id).classList.remove('on');});
   document.getElementById('app').style.display='none';
   document.getElementById('univ-scr').style.display='none';
   document.getElementById('auth-scr').style.display='flex';
@@ -2166,7 +2244,8 @@ async function openDet(id){
       +'<button class="act-btn" onclick="openEditPost('+id+')"><span class="act-ico">'+ic('square-pen')+'</span>수정</button>'
       +'<button class="act-btn" onclick="openStatusPicker('+id+')"><span class="act-ico">'+ic('clipboard-list')+'</span>상태변경</button>'
       +'<button class="act-btn act-del" onclick="deletePost('+id+')"><span class="act-ico">'+ic('trash-2')+'</span>삭제</button>'
-    :likeBtn+'<button class="act-chat-btn" onclick="doChat('+id+')">'+ic('message-circle')+' 채팅하기</button>';
+    :likeBtn+'<button class="act-chat-btn" onclick="doChat('+id+')">'+ic('message-circle')+' 채팅하기</button>'
+      +'<button class="act-btn act-report" onclick="openReportFromPost('+id+')" title="이 글·작성자 신고"><span class="act-ico">'+ic('flag')+'</span>신고</button>';
   var revTo=pendingReviewTarget(p);
   document.getElementById('det-body').innerHTML=
     '<div class="det-img'+(p.img?' has-ph':'')+'">'+imgH+(p.img?'':ce)+'</div>'
@@ -2215,6 +2294,7 @@ function closeMenu(){
     ||document.getElementById('support-scr').classList.contains('on')
     ||document.getElementById('ai-scr').classList.contains('on')
     ||document.getElementById('notif-scr').classList.contains('on')
+    ||document.getElementById('report-scr').classList.contains('on')
     ||document.getElementById('det-ov').classList.contains('on')
     ||document.getElementById('reg-ov').classList.contains('on');
   if(!anyOpen) document.querySelector('.fab-wrap').style.display='';
@@ -2420,6 +2500,8 @@ function openProfileFromChat(){
 }
 function openProfile(author){
   closeDet();
+  ST.profAuthor=author;
+  var rb=document.getElementById('prof-report-btn');if(rb)rb.hidden=!author||author===ST.me;
   var posts=ST.posts.filter(function(p){return p.author===author;}).sort(function(a,b){return b.id-a.id;});
   var ch=author.charAt(0).toUpperCase();
   document.getElementById('prof-av').textContent=ch;
@@ -3966,6 +4048,131 @@ function addDemoMatchSim(api){
     },20000);
     return np;
   };
+}
+
+// ── 이용약관 · 개인정보 처리방침 · 동의 ──
+var POLICY_VERSION='2026-12-05';
+var CONSENT_REQUIRED=['terms','privacy','content'];
+var POLICY_DOCS={
+  terms:{title:'서비스 이용약관',html:
+    '<div class="pl-meta">시행일 '+POLICY_VERSION+' · 찾았대 팀(수원대학교 데이터과학부)</div>'
+    +'<h3>1. 서비스</h3><p>찾았대는 수원대학교 구성원이 교내 분실물·습득물 정보를 올리고, 채팅으로 연락해 물건을 돌려주도록 돕는 서비스입니다. 물건의 반환과 그 과정의 약속은 당사자 사이의 일이며, 찾았대 팀은 거래를 중개하거나 보증하지 않습니다.</p>'
+    +'<h3>2. 가입과 계정</h3><p>학교 이메일(@suwon.ac.kr) 인증을 거친 수원대 구성원만 가입할 수 있습니다. 계정과 비밀번호는 본인이 관리하며 다른 사람에게 빌려 줄 수 없습니다. 한 사람은 하나의 계정만 만듭니다.</p>'
+    +'<h3>3. 금지되는 행동</h3><ul>'
+    +'<li>잃어버리지 않은 물건을 잃어버렸다고 하거나, 주운 적 없는 물건을 주웠다고 올리는 등 <b>거짓 글</b></li>'
+    +'<li>물건을 돌려주는 조건으로 금품·사례·개인정보를 요구하거나 압박하는 행동</li>'
+    +'<li>약속을 반복해서 어기거나 연락을 끊어 상대에게 피해를 주는 행동</li>'
+    +'<li>욕설·비방·성적 발언 등 불쾌한 언행, 타인의 개인정보(이름·학번·연락처·신분증 내용 등) 무단 게시</li>'
+    +'<li>광고·스팸, 서비스와 무관한 글, 서비스를 방해하는 자동화된 접근</li></ul>'
+    +'<h3>4. 신고와 제재</h3><p>이용자는 게시물·프로필·채팅 화면의 <b>신고</b> 버튼으로 위반을 알릴 수 있습니다. 팀은 내용을 확인한 뒤 경고, 게시물 삭제, 채팅 제한, 계정 이용 제한을 할 수 있습니다. 허위 신고도 제재 대상입니다. 거래 과정의 불만은 매너 평가로 남길 수 있고 매너온도에 반영됩니다.</p>'
+    +'<h3>5. 게시물과 책임</h3><p>게시물·사진·채팅의 내용에 대한 책임은 작성자에게 있습니다. 작성자는 언제든 자신의 글과 채팅방을 삭제할 수 있습니다. 팀은 약관 위반 글을 삭제할 수 있습니다.</p>'
+    +'<h3>6. 서비스 변경·중단</h3><p>학과 챌린지 과제로 운영되는 서비스로, 운영 기간과 기능은 사전 안내 후 바뀌거나 종료될 수 있습니다. 종료 시 저장된 개인정보는 개인정보 처리방침에 따라 삭제합니다.</p>'
+    +'<h3>7. 문의</h3><p>설정 › 고객센터에서 문의·개선 제안·신고를 접수할 수 있습니다.</p>'},
+  privacy:{title:'개인정보 처리방침',html:
+    '<div class="pl-meta">시행일 '+POLICY_VERSION+' · 개인정보 보호책임자: 찾았대 팀장(수원대학교 데이터과학부) · 연락: 설정 › 고객센터 / findappusw@gmail.com</div>'
+    +'<h3>1. 수집하는 항목과 목적</h3><div class="pl-tbl"><table><tr><th>항목</th><th>목적</th><th>수집 시점</th></tr>'
+    +'<tr><td>학번, 학교 이메일, 닉네임, 비밀번호(암호화 저장)</td><td>수원대 구성원 확인, 로그인, 이용자 식별</td><td>가입</td></tr>'
+    +'<tr><td>게시물: 제목·카테고리·설명·날짜·위치(지도 핀 좌표·주소·상세 위치)·사진</td><td>분실물·습득물 공개 게시, 지도 표시, 비슷한 글 찾기</td><td>글 등록</td></tr>'
+    +'<tr><td>채팅 메시지·채팅 사진, 읽음 시각</td><td>당사자 간 연락 중계, 분쟁·신고 확인</td><td>채팅</td></tr>'
+    +'<tr><td>매너 평가 내용, 좋아요·조회 기록</td><td>매너온도 계산, 서비스 통계</td><td>이용 중</td></tr>'
+    +'<tr><td>고객센터 문의·신고 내용, 첨부 캡처</td><td>문의 응대, 신고 처리</td><td>접수</td></tr>'
+    +'<tr><td>접속 IP, 요청 기록</td><td>보안(출처 검사·호출 제한·악용 차단)</td><td>자동</td></tr></table></div>'
+    +'<h3>2. 보관 기간과 파기</h3><ul>'
+    +'<li>게시물·사진·채팅: 작성자가 삭제하면 즉시 삭제됩니다. 채팅방을 나가면 그 방은 양쪽에서 보이지 않고 서버 기록은 신고 처리를 위해 최대 90일 뒤 삭제됩니다.</li>'
+    +'<li>계정 정보: 계정 삭제를 요청하면 지체 없이 삭제합니다(고객센터에 요청). 서비스 종료 시 전부 삭제합니다.</li>'
+    +'<li>접속·보안 기록: 최대 30일.</li></ul>'
+    +'<h3>3. 저장 위치와 처리 위탁</h3><p>데이터는 Supabase(클라우드 데이터베이스·파일 저장소)와 수원대학교 실습 서버에 저장됩니다. 다음 기능은 외부 서비스로 데이터를 전송해 처리합니다.</p><ul>'
+    +'<li><b>사진 AI 분석</b>(물품명 자동완성, 비슷한 글 사진 비교): 사진이 Cloudflare Workers AI에 전송되어 분석되며, 분석 결과(물품 종류·특징·사진 벡터)만 저장하고 외부에는 사진이 남지 않습니다.</li>'
+    +'<li><b>지도</b>: 위치 표시·주소 변환을 위해 좌표가 카카오 지도 API로 전송됩니다.</li>'
+    +'<li><b>인증 메일</b>: 가입 인증 코드 발송을 위해 이메일 주소가 메일 발송 서비스(Brevo)에 전달됩니다.</li></ul>'
+    +'<h3>4. 누가 볼 수 있나</h3><p>게시물은 가입한 수원대 구성원 모두에게 공개됩니다. 채팅은 그 방의 두 사람만 볼 수 있습니다. 찾았대 운영팀은 신고·문의 처리와 장애 대응에 필요한 경우에 한해 데이터베이스에서 내용을 확인할 수 있으며, 그 밖의 목적으로 열람하지 않습니다. 법령에 따른 요청 외에는 제3자에게 제공하지 않습니다.</p>'
+    +'<h3>5. 이용자의 권리</h3><p>자신의 게시물·채팅은 앱에서 직접 수정·삭제할 수 있습니다. 개인정보 열람·정정·삭제, 동의 철회(계정 삭제)는 고객센터로 요청하면 처리합니다. 동의하지 않으면 가입할 수 없습니다.</p>'
+    +'<h3>6. 안전 조치</h3><p>비밀번호 암호화 저장, 학교 이메일 인증, 행 단위 접근 제어(RLS)로 본인 데이터만 접근, 사진 파일 검증과 업로드 제한, 출처 검사와 호출 제한, 콘텐츠 보안 정책(CSP)을 적용하고 있습니다.</p>'
+    +'<h3>7. 변경</h3><p>방침이 바뀌면 앱 안에서 다시 안내하고 필요한 경우 다시 동의를 받습니다.</p>'},
+  content:{title:'게시물 사진·채팅 저장 안내',html:
+    '<div class="pl-meta">시행일 '+POLICY_VERSION+'</div>'
+    +'<h3>무엇이 저장되나요</h3><ul><li>게시물에 올린 <b>사진</b>은 파일 저장소에 저장되고, 글과 함께 가입한 구성원 모두에게 보입니다.</li>'
+    +'<li><b>채팅 메시지와 채팅 사진</b>은 서버 데이터베이스에 저장됩니다. 상대와 내가 다시 볼 수 있어야 하고, 분쟁이나 신고가 생겼을 때 사실 확인에 필요하기 때문입니다.</li>'
+    +'<li>사진은 <b>AI 분석</b>(물품명 자동완성, 비슷한 글 사진 비교)을 위해 Cloudflare Workers AI로 전송되어 처리됩니다. 분석 결과만 남고 사진은 외부에 저장되지 않습니다.</li></ul>'
+    +'<h3>누가 볼 수 있나요</h3><p>채팅은 그 방의 두 사람만 봅니다. 운영팀은 신고·문의 처리나 장애 대응에 필요한 경우에만 내용을 확인합니다.</p>'
+    +'<h3>얼마나 보관하나요</h3><p>게시물·사진은 작성자가 삭제하면 바로 지워집니다. 채팅방을 나가면 화면에서 사라지고, 서버 기록은 신고 처리를 위해 최대 90일 뒤 삭제됩니다. 계정 삭제를 요청하면 함께 삭제합니다.</p>'
+    +'<h3>주의해 주세요</h3><p>학생증·신분증 사진은 이름·학번 등이 가려지도록 찍어 올려 주세요. 다른 사람의 개인정보를 채팅이나 게시물에 적지 마세요.</p>'}
+};
+var _plFrom=null;
+function openPolicy(doc){
+  doc=POLICY_DOCS[doc]?doc:'privacy';
+  document.getElementById('pl-tabs').innerHTML=Object.keys(POLICY_DOCS).map(function(k){
+    return '<span class="tab'+(k===doc?' on':'')+'" role="tab" data-k="'+k+'" onclick="openPolicy(this.dataset.k)">'+POLICY_DOCS[k].title+'</span>';}).join('');
+  document.getElementById('pl-title').textContent=POLICY_DOCS[doc].title;
+  document.getElementById('pl-body').innerHTML=POLICY_DOCS[doc].html;
+  document.getElementById('pl-body').scrollTop=0;
+  document.getElementById('policy-scr').classList.add('on');
+}
+function closePolicy(){document.getElementById('policy-scr').classList.remove('on');}
+function consentItems(){return CONSENT_REQUIRED.filter(function(k){var el=document.getElementById('su-agree-'+k);return el&&el.checked;});}
+function consentAll(on){document.querySelectorAll('.su-agree').forEach(function(el){el.checked=on;});consentSync();}
+function consentSync(){
+  var all=document.getElementById('su-agree-all');if(all)all.checked=consentItems().length===CONSENT_REQUIRED.length;
+  var err=document.getElementById('su-agree-err');if(err&&consentItems().length===CONSENT_REQUIRED.length)err.style.display='none';
+}
+
+// ── 악성 사용자 신고 (고객센터 '신고' 문의로 접수되어 팀이 처리) ──
+var RP_REASONS={fake:'거짓 습득·분실 주장(사기 의심)',noshow:'약속 불이행·연락 두절',scam:'금품·사례·개인정보 요구',abuse:'욕설·비방·불쾌한 언행',spam:'광고·스팸·무관한 글',other:'기타'};
+var _rp={target:null,reason:null,shot:null};
+function openReport(t){
+  if(!t||!t.user){toast('신고할 대상을 찾지 못했어요');return;}
+  if(t.user===ST.me){toast('자기 자신은 신고할 수 없어요');return;}
+  _rp={target:t,reason:null,shot:null};
+  var sub=[t.post?'게시물 #'+t.post+(t.postTitle?' ‘'+t.postTitle+'’':''):'',t.room?'채팅방 #'+t.room:''].filter(Boolean).join(' · ');
+  document.getElementById('rp-target').innerHTML='<div class="nf-ic">'+ic('flag')+'</div><div><div class="rp-target-t">@'+esc(t.user)+' 님 신고</div><div class="rp-target-s">'+(sub?esc(sub):'프로필에서 신고')+'</div></div>';
+  document.getElementById('rp-kinds').innerHTML=Object.keys(RP_REASONS).map(function(k){
+    return '<span class="sp-kind" data-k="'+k+'" onclick="setRpReason(this.dataset.k)">'+RP_REASONS[k]+'</span>';}).join('');
+  document.getElementById('rp-body').value='';document.getElementById('rp-cnt').textContent='0';
+  renderRpShot();
+  document.getElementById('report-scr').classList.add('on');
+  document.querySelector('.fab-wrap').style.display='none';
+}
+function closeReport(){
+  document.getElementById('report-scr').classList.remove('on');
+  var busy=['chat-scr','chatlist-scr','profile-scr','support-scr','notif-scr','det-ov','reg-ov'].some(function(id){return document.getElementById(id).classList.contains('on');});
+  if(!busy)document.querySelector('.fab-wrap').style.display='';
+}
+function openReportFromPost(id){
+  var p=ST.posts.find(function(x){return x.id===id;});if(!p)return;
+  openReport({user:p.author,post:p.id,postTitle:p.title});
+}
+function openReportFromChat(){
+  var R=ST.rooms[curRoomId()];if(!R){toast('채팅방 정보를 찾지 못했어요');return;}
+  var p=ST.posts.find(function(x){return x.id===R.post_id;});
+  openReport({user:R.other,room:R.id,post:R.post_id,postTitle:p?p.title:''});
+}
+function setRpReason(k){_rp.reason=k;document.querySelectorAll('#rp-kinds .sp-kind').forEach(function(el){el.classList.toggle('on',el.dataset.k===k);});}
+async function handleReportShot(input){
+  var f=input.files&&input.files[0];input.value='';if(!f)return;
+  try{_rp.shot=await shrinkPhoto(f);}catch(e){toast('사진을 읽지 못했어요');return;}
+  renderRpShot();
+}
+function renderRpShot(){
+  var el=document.getElementById('rp-shot');
+  el.innerHTML=_rp.shot
+    ?'<div class="sp-shot-prev"><img src="'+esc(_rp.shot)+'" alt="증거 캡처"><span class="sp-shot-rm" onclick="_rp.shot=null;renderRpShot()" title="삭제">×</span></div><span style="font-size:12.5px;color:var(--ink-2)">캡처 1장 첨부됨</span>'
+    :'<button type="button" class="sp-shot-btn" onclick="document.getElementById(\'rp-file\').click()">'+ic('image-plus')+' 캡처 첨부</button>';
+}
+async function submitReport(){
+  var t=_rp.target,text=document.getElementById('rp-body').value.trim();
+  if(!t)return;
+  if(!_rp.reason){toast('신고 사유를 골라 주세요');return;}
+  if(text.length<10){toast('내용을 10자 이상 적어 주세요');return;}
+  if(!API.createInquiry){toast('지금은 신고를 접수할 수 없어요');return;}
+  var head='[신고] 대상 @'+t.user+(t.post?' · 게시물 #'+t.post+(t.postTitle?' ‘'+t.postTitle+'’':''):'')+(t.room?' · 채팅방 #'+t.room:'')+'\n사유: '+RP_REASONS[_rp.reason]+'\n';
+  var btn=document.getElementById('rp-submit');btn.disabled=true;
+  try{
+    var q=await API.createInquiry({kind:'report',body:(head+text).slice(0,1000),img:_rp.shot});
+    ST.inquiries=[q].concat(ST.inquiries||[]);
+    closeReport();
+    toast('신고가 접수됐어요. 팀이 확인한 뒤 고객센터 답변으로 알려 드려요');
+  }catch(e){toast(e&&e.msg?e.msg:'신고를 접수하지 못했어요. 잠시 후 다시 시도해 주세요');}
+  finally{btn.disabled=false;}
 }
 
 // ── 고객센터 ──
