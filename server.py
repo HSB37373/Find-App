@@ -43,7 +43,8 @@ from transformers import CLIPModel, CLIPProcessor
 import backend
 
 BASE = Path(__file__).resolve().parent
-STATIC_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico"}  # 앱이 쓰는 이미지만 내보낸다
+STATIC_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico", ".webmanifest"}  # 앱이 쓰는 이미지·아이콘·매니페스트만 내보낸다
+import mimetypes; mimetypes.add_type("application/manifest+json", ".webmanifest")
 MODEL_ID = "openai/clip-vit-base-patch32"
 MAX_BYTES = 8 * 1024 * 1024  # 업로드 사진 최대 8MB
 RATE_LIMIT, RATE_WINDOW = 20, 60  # IP당 60초에 20회
