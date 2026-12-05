@@ -8,6 +8,21 @@
 | **Supabase** | Supabase 클라우드 (PostgreSQL · Auth · Realtime · Storage) | `SUPABASE_URL`·`SUPABASE_ANON` 을 넣음 → [6장](#6-supabase-로-운영하기) |
 
 어느 방식이든 사진 AI 자동완성(`api/analyze`)은 `server.py` 가 떠 있어야 동작합니다 (없으면 자동완성만 건너뜀).
+비슷한 글 찾기(유사도 매칭)의 사진 비교(`api/match/images`)도 같습니다. 이 기능은 Workers AI 멀티모달 임베딩(`@cf/google/embeddinggemma-2`, 환경변수 `CF_EMBED_MODEL`)을 쓰며 `CF_ACCOUNT_ID`·`CF_API_TOKEN` 이 없으면 사진 비교만 건너뛰고 글 내용으로만 비교합니다. 사진 벡터는 `data/imgvec.db` 에 캐시되고 하루 호출 상한은 `EMB_DAILY_CAP`(기본 3000)입니다.
+
+### 비밀번호 찾기
+- 로그인 화면 › 비밀번호 찾기 → 학교 이메일 → 인증 코드 → 새 비밀번호. 자체 서버 모드는 `/api/auth/forgot`·`/api/auth/reset`(가입 인증과 같은 메일 발송·한도, 재설정 시 기존 로그인 전부 해제).
+- **Supabase 모드**는 `resetPasswordForEmail` 로 'Reset Password' 메일을 보냅니다. 두 방식 중 하나가 되도록 대시보드 설정이 필요합니다.
+  1) 코드 방식(권장, 가입 인증과 같은 경험): Authentication › Email Templates › **Reset Password** 본문에 `{{ .Token }}`(6자리 코드)을 넣습니다. 앱은 코드를 `verifyOtp(type: 'recovery')` 로 확인합니다.
+  2) 링크 방식: 템플릿의 `{{ .ConfirmationURL }}` 링크를 그대로 두고, Authentication › URL Configuration › Redirect URLs 에 앱 주소(`https://ahnbi4.suwon.ac.kr:5400/262ac22016103/`)를 추가합니다. 링크로 들어오면 앱이 복구 세션을 감지해 새 비밀번호만 받습니다.
+
+### 가입 동의 기록과 신고 처리
+- 가입 때 이용약관·개인정보 수집이용·사진/채팅 저장 안내(3개 필수)에 동의해야 인증 코드를 보냅니다. 동의 기록(버전·시각·항목)은
+  Supabase 모드에서는 Auth 사용자의 메타데이터(`raw_user_meta_data.consent`), 자체 서버 모드에서는 `users.consent` 에 남습니다.
+  약관 전문은 `index.html` 의 `POLICY_DOCS`(시행일 `POLICY_VERSION`)에 있고, 설정 › 이용약관·개인정보 처리방침에서 다시 볼 수 있습니다.
+- 사용자 신고(게시물·프로필·채팅 화면의 '신고')는 고객센터 문의로 접수됩니다: Table Editor › `inquiries` 에서 `kind = 'report'` 로 걸러 보세요.
+  본문 첫 줄에 `[신고] 대상 @닉네임 · 게시물 #번호 · 채팅방 #번호`, 둘째 줄에 사유가 적혀 있고, 증거 캡처는 `img` 에 있습니다.
+  처리 결과는 같은 행의 `reply` 에 적으면 신고자 앱에 답변으로 전달됩니다. 제재(게시물 삭제·계정 제한)는 대시보드에서 직접 합니다.
 
 ## 목차
 
@@ -163,6 +178,8 @@ supabase.com → **New project** → Region: **Northeast Asia (Seoul)**.
 **SQL Editor** 에서 차례로 실행합니다.
 1. [`supabase/schema.sql`](supabase/schema.sql) 전체 — 테이블·보안 규칙·함수·Realtime·사진 버킷(`post-images`)
 2. [`supabase/seed.sql`](supabase/seed.sql) — 샘플 게시물 7개·매너 평가 10개·자동 답장 (한 번만)
+3. [`supabase/support.sql`](supabase/support.sql) — 고객센터(문의 접수·답변) 테이블·함수·Realtime. 이미 만든 프로젝트에도 이 파일만 한 번 실행하면 됨
+   - 답변하기: **Table Editor** → `inquiries` → 해당 행의 `reply` 칸에 답변 입력 → 저장하면 상태가 `answered` 로 바뀌고 사용자 앱에 바로 표시됨
 
 ### (3) 이메일 인증 켜기
 

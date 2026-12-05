@@ -90,6 +90,12 @@ create table if not exists pending_signups(          -- 인증 코드를 기다�
   attempts    integer not null default 0,
   sent_at     real not null,
   expires_at  real not null);
+create table if not exists pending_resets(           -- 비밀번호 찾기: 인증 코드를 기다리는 요청
+  email       text primary key,
+  code_hash   text not null,
+  attempts    integer not null default 0,
+  sent_at     real not null,
+  expires_at  real not null);
 create table if not exists sessions(
   token_hash  text primary key,
   user_id     integer not null references users(id) on delete cascade,
@@ -148,6 +154,17 @@ create table if not exists reviews(
   returned   integer not null default 0,                -- to 가 물건을 찾아준 사람인지
   created_at text not null default (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
   unique (post_id, from_id, to_id));
+create table if not exists inquiries(                  -- 고객센터 문의 (답변은 운영자가 DB 의 reply 칸에 입력)
+  id         integer primary key,
+  user_id    integer not null references users(id) on delete cascade,
+  kind       text not null,                            -- bug|inconvenience|suggestion|report|other
+  body       text not null,
+  img        text,                                     -- 선택: 화면 캡처 (uploads/…)
+  status     text not null default 'open',             -- open|answered|closed
+  reply      text,
+  replied_at text,
+  seen_reply integer not null default 0,
+  created_at text not null default (strftime('%Y-%m-%dT%H:%M:%SZ','now')));
 """
 
 
@@ -175,9 +192,14 @@ def init_db():
         # 예전 DB 에는 채팅 사진 칸이 없다
         if "img" not in [c[1] for c in con.execute("pragma table_info(chat_messages)")]:
             con.execute("alter table chat_messages add column img text")
+        # 예전 DB 에는 동의 기록 칸이 없다 (가입 때 동의한 약관 버전·시각·항목 JSON)
+        for t in ("users", "pending_signups"):
+            if "consent" not in [c[1] for c in con.execute(f"pragma table_info({t})")]:
+                con.execute(f"alter table {t} add column consent text")
         now = time.time()
         con.execute("delete from sessions where expires_at < ?", (now,))
         con.execute("delete from pending_signups where expires_at < ?", (now - 86400,))
+        con.execute("delete from pending_resets where expires_at < ?", (now - 86400,))
         if not con.execute("select 1 from meta where key='seeded'").fetchone():
             seed_samples(con)
             con.execute("insert into meta(key, value) values('seeded', ?)", (str(int(now)),))
@@ -398,11 +420,30 @@ class SignupIn(BaseModel):
     email: str
     nickname: str
     password: str
+    consent: dict | None = None   # {"version": "...", "at": "...", "items": ["terms","privacy","content"]}
+
+
+CONSENT_REQUIRED = {"terms", "privacy", "content"}   # 이용약관 · 개인정보 수집이용 · 사진/채팅 저장 안내
+
+
+def check_consent(c):
+    """필수 동의 항목이 모두 들어 있어야 가입할 수 있다. 기록용 JSON 문자열을 돌려준다."""
+    items = set(c.get("items") or []) if isinstance(c, dict) else set()
+    if not CONSENT_REQUIRED <= items:
+        raise err(400, "필수 약관에 모두 동의해 주세요.", "agree")
+    return json.dumps({"version": str(c.get("version", ""))[:32], "at": str(c.get("at", ""))[:40],
+                       "items": sorted(items & CONSENT_REQUIRED)}, ensure_ascii=False)
 
 
 class VerifyIn(BaseModel):
     email: str
     code: str
+
+
+class ResetIn(BaseModel):
+    email: str
+    code: str
+    password: str
 
 
 class EmailIn(BaseModel):
@@ -439,6 +480,7 @@ def signup(body: SignupIn, request: Request):
         raise err(400, "닉네임은 한글·영문·숫자 2~12자로 정해 주세요.", "nick")
     if not 6 <= len(pw) <= 72:
         raise err(400, "비밀번호는 6~72자로 정해 주세요.", "pw")
+    consent = check_consent(body.consent)
     now = time.time()
     code = f"{secrets.randbelow(10 ** 6):06d}"
     with db() as con:
@@ -448,8 +490,8 @@ def signup(body: SignupIn, request: Request):
         pend = con.execute("select sent_at from pending_signups where email = ?", (email,)).fetchone()
         if pend and now - pend["sent_at"] < CODE_COOLDOWN:
             raise err(429, f"{int(CODE_COOLDOWN - (now - pend['sent_at'])) + 1}초 뒤에 다시 시도해 주세요.")
-        con.execute("insert or replace into pending_signups(email,student_id,nickname,pw_hash,code_hash,attempts,sent_at,expires_at)"
-                    " values(?,?,?,?,?,0,?,?)", (email, sid, nick, hash_pw(pw), code_hash(email, code), now, now + CODE_TTL))
+        con.execute("insert or replace into pending_signups(email,student_id,nickname,pw_hash,code_hash,attempts,sent_at,expires_at,consent)"
+                    " values(?,?,?,?,?,0,?,?,?)", (email, sid, nick, hash_pw(pw), code_hash(email, code), now, now + CODE_TTL, consent))
     mail_budget(email, request)
     send_code(email, code)
     return code_response(email, code)
@@ -495,14 +537,62 @@ def verify(body: VerifyIn, request: Request):
             con.commit()
             raise HTTPException(409, {"msg": "그사이 다른 사람이 같은 학번이나 닉네임으로 가입했어요. 가입 정보를 다시 입력해 주세요.",
                                       "fields": taken})
-        cur = con.execute("insert into users(student_id, email, nickname, pw_hash) values(?,?,?,?)",
-                          (p["student_id"], email, p["nickname"], p["pw_hash"]))
+        cur = con.execute("insert into users(student_id, email, nickname, pw_hash, consent) values(?,?,?,?,?)",
+                          (p["student_id"], email, p["nickname"], p["pw_hash"], p["consent"]))
         con.execute("delete from pending_signups where email = ?", (email,))
         token = new_session(con, cur.lastrowid)
         con.commit()
         return {"token": token, "user": {"id": cur.lastrowid, "nickname": p["nickname"]}}
     finally:
         con.close()
+
+
+@router.post("/api/auth/forgot")
+def forgot(body: EmailIn, request: Request):
+    """비밀번호 찾기 1단계: 가입된 학교 이메일이면 인증 코드를 보낸다.
+    가입 여부는 응답으로 구분되지 않게 같은 모양으로 답한다(계정 존재 여부 캐기 방지)."""
+    limit("forgot:" + client_ip(request), 10, 600)
+    email, now = body.email.strip().lower(), time.time()
+    with db() as con:
+        u = con.execute("select id from users where email = ? and is_sample = 0", (email,)).fetchone()
+        if not u:
+            return {"email": email}
+        pend = con.execute("select sent_at from pending_resets where email = ?", (email,)).fetchone()
+        if pend and now - pend["sent_at"] < CODE_COOLDOWN:
+            raise err(429, f"{int(CODE_COOLDOWN - (now - pend['sent_at'])) + 1}초 뒤에 다시 시도해 주세요.")
+        code = f"{secrets.randbelow(10 ** 6):06d}"
+        con.execute("insert or replace into pending_resets(email, code_hash, attempts, sent_at, expires_at) values(?,?,0,?,?)",
+                    (email, code_hash(email, code), now, now + CODE_TTL))
+    mail_budget(email, request)
+    send_code(email, code)
+    return code_response(email, code)
+
+
+@router.post("/api/auth/reset")
+def reset_password(body: ResetIn, request: Request):
+    """비밀번호 찾기 2단계: 코드가 맞으면 새 비밀번호로 바꾸고, 기존 로그인은 모두 풀어 버린다."""
+    limit("reset:" + client_ip(request), 20, 600)
+    email, code, pw, now = body.email.strip().lower(), body.code.strip(), body.password, time.time()
+    if not 6 <= len(pw) <= 72:
+        raise err(400, "비밀번호는 6~72자로 정해 주세요.", "pw")
+    with db() as con:
+        p = con.execute("select * from pending_resets where email = ?", (email,)).fetchone()
+        if not p or p["expires_at"] < now:
+            raise err(400, "인증 코드가 만료됐어요. 코드를 다시 받아 주세요.", "code")
+        if p["attempts"] >= CODE_MAX_TRIES:
+            raise err(400, "코드를 여러 번 틀렸어요. 코드를 다시 받아 주세요.", "code")
+        if not hmac.compare_digest(code_hash(email, code), p["code_hash"]):
+            con.execute("update pending_resets set attempts = attempts + 1 where email = ?", (email,))
+            con.commit()
+            raise err(400, "인증 코드가 틀렸어요.", "code")
+        u = con.execute("select id from users where email = ? and is_sample = 0", (email,)).fetchone()
+        if not u:
+            raise err(400, "가입 정보를 찾을 수 없어요.", "code")
+        con.execute("update users set pw_hash = ? where id = ?", (hash_pw(pw), u["id"]))
+        con.execute("delete from sessions where user_id = ?", (u["id"],))
+        con.execute("delete from pending_resets where email = ?", (email,))
+        con.commit()
+    return {"ok": True}
 
 
 @router.post("/api/auth/login")
@@ -947,4 +1037,52 @@ def leave_room(rid: int, user=Depends(current_user)):
     with db() as con:
         r = my_room(con, rid, user)
         con.execute(f"update chat_rooms set {side(r, user)}_hidden = 1 where id = ?", (rid,))
+    return {"ok": True}
+
+
+# ── 고객센터 (문의 접수 → 운영자가 DB 에서 답변) ──────────────────────
+INQ_KINDS = {"bug", "inconvenience", "suggestion", "report", "other"}
+
+
+class InquiryIn(BaseModel):
+    kind: str
+    body: str
+    img: Optional[str] = None   # data:image/… (서버가 uploads/ 에 저장)
+
+
+def inquiry_out(q):
+    status = "answered" if q["reply"] and q["status"] == "open" else q["status"]   # DB 에서 reply 만 적어도 답변 완료로
+    return {"id": q["id"], "kind": q["kind"], "body": q["body"], "img": q["img"], "status": status,
+            "reply": q["reply"], "replied_at": q["replied_at"], "seen_reply": bool(q["seen_reply"]), "created_at": q["created_at"]}
+
+
+@router.get("/api/inquiries")
+def list_inquiries(user=Depends(current_user)):
+    with db() as con:
+        return [inquiry_out(q) for q in con.execute("select * from inquiries where user_id = ? order by id desc", (user["id"],))]
+
+
+@router.post("/api/inquiries")
+def create_inquiry(body: InquiryIn, user=Depends(current_user)):
+    if body.kind not in INQ_KINDS:
+        raise err(400, "문의 유형을 골라 주세요.")
+    text = (body.body or "").strip()[:1000]
+    if len(text) < 5:
+        raise err(400, "내용을 5자 이상 적어 주세요.")
+    with db() as con:
+        if con.execute("select 1 from inquiries where user_id = ? and created_at > strftime('%Y-%m-%dT%H:%M:%SZ','now','-1 minute')",
+                       (user["id"],)).fetchone():
+            raise err(429, "문의를 너무 자주 보냈어요. 잠시 후 다시 시도해 주세요.")
+        if con.execute("select count(*) from inquiries where user_id = ? and created_at > strftime('%Y-%m-%dT%H:%M:%SZ','now','-1 day')",
+                       (user["id"],)).fetchone()[0] >= 5:
+            raise err(429, "하루에 5건까지 접수할 수 있어요. 내일 다시 시도해 주세요.")
+        img = save_image(body.img) if body.img else None
+        cur = con.execute("insert into inquiries(user_id, kind, body, img) values(?,?,?,?)", (user["id"], body.kind, text, img))
+        return inquiry_out(con.execute("select * from inquiries where id = ?", (cur.lastrowid,)).fetchone())
+
+
+@router.post("/api/inquiries/{qid}/seen")
+def seen_inquiry(qid: int, user=Depends(current_user)):
+    with db() as con:
+        con.execute("update inquiries set seen_reply = 1 where id = ? and user_id = ?", (qid, user["id"]))
     return {"ok": True}

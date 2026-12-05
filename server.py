@@ -19,19 +19,22 @@ Workers AI 를 켜려면 서버를 띄우는 셸에 환경변수를 넣는다 (�
 """
 import base64
 import colorsys
+import hashlib
 import io
 import json
 import os
 import re
+import sqlite3
 import threading
 import time
 import urllib.request
 from collections import defaultdict, deque
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 import torch
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import Body, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from urllib.parse import urlsplit
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -46,6 +49,10 @@ MAX_BYTES = 8 * 1024 * 1024  # 업로드 사진 최대 8MB
 RATE_LIMIT, RATE_WINDOW = 20, 60  # IP당 60초에 20회
 CF_TIMEOUT = 10  # Workers AI 응답 대기 상한(초)
 CF_DAILY_CAP = int(os.environ.get("CF_DAILY_CAP", "300"))  # Workers AI 하루 상한(남용·과금 보호)
+EMB_MODEL = os.environ.get("CF_EMBED_MODEL", "@cf/google/embeddinggemma-2")  # 사진 유사도용 멀티모달 임베딩(사진·글을 같은 벡터 공간에)
+EMB_DAILY_CAP = int(os.environ.get("EMB_DAILY_CAP", "3000"))  # 임베딩 호출 하루 상한(장당 약 0.04 뉴런, 무료 한도 1만 뉴런/일)
+EMB_MAX_CANDS = 10            # 한 번에 비교할 후보 사진 수
+EMB_FETCH_BYTES = 6 * 1024 * 1024  # 후보 사진 내려받기 상한
 ALLOWED_HOSTS = {h.strip() for h in os.environ.get("ALLOWED_HOSTS", "ahnbi4.suwon.ac.kr:5400,localhost:6000,127.0.0.1:6000").split(",") if h.strip()}
 APP_PREFIX = os.environ.get("APP_PREFIX") or (f"/{os.environ['JUPYTERHUB_USER']}/" if os.environ.get("JUPYTERHUB_USER") else "")
 CSP = ("default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; "
@@ -77,6 +84,7 @@ gpu_lock = threading.Lock()
 hits = defaultdict(deque)  # IP -> 최근 호출 시각
 guards = defaultdict(int)  # 차단·대체 집계 (origin, rate, size, bad_image, cf_cap) — /api/health 에 노출
 cf_day = {"date": "", "n": 0}  # Workers AI 하루 호출 수
+emb_day = {"date": "", "n": 0}  # 임베딩 하루 호출 수
 
 
 @asynccontextmanager
@@ -171,7 +179,7 @@ def index():
 @app.get("/api/health")
 def health():
     return {"ok": bool(state), "device": state.get("dev"), "model": MODEL_ID, "workers_ai": cf_enabled(), "mail": backend.mail_provider(),
-            "guards": dict(guards), "cf_today": cf_day["n"], "cf_daily_cap": CF_DAILY_CAP,
+            "guards": dict(guards), "cf_today": cf_day["n"], "cf_daily_cap": CF_DAILY_CAP, "embed_today": emb_day["n"], "embed_model": EMB_MODEL,
             "allowed_hosts": sorted(ALLOWED_HOSTS), "app_prefix": APP_PREFIX}
 
 
@@ -327,6 +335,166 @@ def analyze(request: Request, file: UploadFile = File(...), kind: str = Form("fo
             out["agree"] = not (conf >= 0.8 and clip_cat != ai["category"])
     out.update(thing=thing, feature=feature, name=f"{thing} 습득")
     return out
+
+
+# ── 사진 유사도 (Workers AI 멀티모달 임베딩) ─────────────────────────────────────────────
+# 앱의 유사도 매칭이 글로 고른 후보(최대 10개)의 사진을 내 글의 사진(또는 글)과 비교해 코사인 유사도를 돌려준다.
+# 사진 벡터는 주소별로 SQLite(data/imgvec.db)에 캐시해 같은 사진은 한 번만 보낸다. 측정(원석 테스트셋 49장):
+# 사진↔사진 정답 1위 9/10, 글(한국어)→사진 6/10 — 글→사진은 보조 신호로만 쓴다(앱에서 비중 10%).
+EMB_DB = backend.DATA / "imgvec.db"
+_emb_lock = threading.Lock()
+_emb_pool = ThreadPoolExecutor(max_workers=4)
+SUPABASE_PUBLIC_RE = re.compile(r"^https://[a-z0-9-]+\.supabase\.co/storage/v1/object/public/[A-Za-z0-9._/%-]+$")
+
+
+def _emb_db():
+    conn = sqlite3.connect(EMB_DB, check_same_thread=False)
+    conn.execute("create table if not exists vec (key text primary key, vec text not null, created_at real not null)")
+    return conn
+
+
+def emb_cache_get(key):
+    with _emb_lock, _emb_db() as c:
+        row = c.execute("select vec from vec where key=?", (key,)).fetchone()
+    return json.loads(row[0]) if row else None
+
+
+def emb_cache_put(key, vec):
+    with _emb_lock, _emb_db() as c:
+        c.execute("insert or replace into vec (key, vec, created_at) values (?,?,?)", (key, json.dumps(vec), time.time()))
+
+
+def emb_budget_ok():
+    today = time.strftime("%Y-%m-%d")
+    if emb_day["date"] != today:
+        emb_day.update(date=today, n=0)
+    if emb_day["n"] >= EMB_DAILY_CAP:
+        guards["emb_cap"] += 1
+        return False
+    emb_day["n"] += 1
+    return True
+
+
+def emb_call(body):
+    """Workers AI 임베딩 호출 → 벡터 목록. 실패하면 None."""
+    if not cf_enabled() or not emb_budget_ok():
+        return None
+    acct, token = os.environ["CF_ACCOUNT_ID"], os.environ["CF_API_TOKEN"]
+    req = urllib.request.Request(
+        f"https://api.cloudflare.com/client/v4/accounts/{acct}/ai/run/{EMB_MODEL}", data=json.dumps(body).encode(),
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=CF_TIMEOUT) as r:
+            data = json.load(r)["result"]["data"]
+        return [d["embedding"] for d in data]
+    except Exception as e:  # 네트워크·한도·형식 오류 모두 "사진 비교 없음"으로 조용히 넘어간다
+        guards["emb_fail"] += 1
+        print(f"임베딩 실패: {type(e).__name__}: {str(e)[:120]}")
+        return None
+
+
+def emb_image_vec(img):
+    small = img.copy()
+    small.thumbnail((512, 512))
+    buf = io.BytesIO()
+    small.save(buf, "JPEG", quality=85)
+    du = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+    v = emb_call({"messages": [{"role": "user", "content": [{"type": "image_url", "image_url": {"url": du}}]}]})
+    return v[0] if v else None
+
+
+def emb_text_vec(text):
+    key = "txt:" + EMB_MODEL + ":" + hashlib.sha256(text.encode()).hexdigest()
+    v = emb_cache_get(key)
+    if v is None:
+        out = emb_call({"input": ["task: search result | query: " + text]})
+        v = out[0] if out else None
+        if v:
+            emb_cache_put(key, v)
+    return v
+
+
+def load_image_ref(ref, allow_data):
+    """사진 참조 → PIL 이미지. 허용: 우리 서버의 images/·uploads/ 파일, Supabase 공개 Storage 주소, (내 글 사진만) data: URL."""
+    try:
+        if ref.startswith("data:image/"):
+            if not allow_data:
+                return None
+            raw = base64.b64decode(ref.split(",", 1)[1], validate=False)
+            if len(raw) > MAX_BYTES:
+                return None
+            return ImageOps.exif_transpose(Image.open(io.BytesIO(raw))).convert("RGB")
+        if backend.KEEP_IMG_RE.match(ref):
+            folder, name = ref.split("/", 1)
+            p = (backend.UPLOADS / name) if folder == "uploads" else (BASE / "images" / name)
+            return ImageOps.exif_transpose(Image.open(p)).convert("RGB") if p.is_file() else None
+        if SUPABASE_PUBLIC_RE.match(ref):
+            req = urllib.request.Request(ref, headers={"User-Agent": "findapp-match/1.0"})
+            with urllib.request.urlopen(req, timeout=8) as r:
+                raw = r.read(EMB_FETCH_BYTES + 1)
+            if len(raw) > EMB_FETCH_BYTES:
+                return None
+            return ImageOps.exif_transpose(Image.open(io.BytesIO(raw))).convert("RGB")
+    except Exception as e:
+        print(f"사진 읽기 실패: {type(e).__name__} {ref[:60]}")
+    return None
+
+
+def image_ref_vec(ref, allow_data=False):
+    """사진 참조의 임베딩(캐시 우선). data: URL 은 내용 해시로 캐시한다."""
+    if ref.startswith("data:image/"):
+        key = "img:" + EMB_MODEL + ":" + hashlib.sha256(ref.encode()).hexdigest()
+    else:
+        key = "img:" + EMB_MODEL + ":" + hashlib.sha256(ref.encode()).hexdigest()
+    v = emb_cache_get(key)
+    if v is not None:
+        return v, True
+    img = load_image_ref(ref, allow_data)
+    if img is None:
+        return None, False
+    v = emb_image_vec(img)
+    if v:
+        emb_cache_put(key, v)
+    return v, False
+
+
+def _cos(a, b):
+    num = sum(x * y for x, y in zip(a, b))
+    na = sum(x * x for x in a) ** 0.5
+    nb = sum(y * y for y in b) ** 0.5
+    return num / (na * nb) if na and nb else 0.0
+
+
+@app.post("/api/match/images")
+def match_images(request: Request, payload: dict = Body(...)):
+    """내 글(사진 또는 글)과 후보 글 사진들의 유사도. 응답 sims[i].sim 은 코사인(0~1), 못 구하면 null.
+    mode: 'img'(사진↔사진) 또는 'txt'(글→사진). Workers AI 를 못 쓰면 available=false."""
+    check_origin(request)
+    check_rate(request)
+    q = payload.get("query") if isinstance(payload, dict) else None
+    cands = payload.get("candidates") if isinstance(payload, dict) else None
+    if not isinstance(q, dict) or not isinstance(cands, list) or len(cands) > EMB_MAX_CANDS:
+        raise HTTPException(400, "요청 형식이 올바르지 않습니다")
+    clean = []
+    for c in cands:
+        if isinstance(c, dict) and isinstance(c.get("img"), str) and 0 < len(c["img"]) <= 600:
+            clean.append({"id": c.get("id"), "img": c["img"]})
+    if not cf_enabled():
+        return {"available": False, "reason": "no-workers-ai"}
+    qimg, qtxt = q.get("img"), q.get("text")
+    if isinstance(qimg, str) and qimg and len(qimg) <= MAX_BYTES * 2:
+        qv, _ = image_ref_vec(qimg, allow_data=True)
+        mode = "img"
+    elif isinstance(qtxt, str) and qtxt.strip():
+        qv = emb_text_vec(qtxt.strip()[:500])
+        mode = "txt"
+    else:
+        raise HTTPException(400, "비교할 사진이나 글이 없습니다")
+    if qv is None:
+        return {"available": False, "reason": "query-embedding-failed"}
+    results = list(_emb_pool.map(lambda c: image_ref_vec(c["img"]), clean))
+    sims = [{"id": c["id"], "sim": (round(_cos(qv, v), 4) if v else None)} for c, (v, _) in zip(clean, results)]
+    return {"available": True, "mode": mode, "sims": sims, "cached": sum(1 for _, hit in results if hit)}
 
 
 app.include_router(backend.router)  # 맨 아래 정적 파일 라우트보다 먼저 등록돼야 함
