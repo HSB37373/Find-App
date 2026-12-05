@@ -1242,7 +1242,10 @@
 <!-- 고객센터: 불편사항·오류·개선 제안 접수, 팀 답변은 같은 화면에서 확인 -->
 <!-- 비슷한 글 찾기(유사도 매칭) -->
 <div class="ai-scr" id="ai-scr">
-  <div class="chat-hd">
+  <div class="scr-brand" role="button" tabindex="0" title="홈으로" onclick="goHomeAll()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goHomeAll();}">
+    <img src="logo-centered.png" alt="수원대학교 로고"><span class="scr-brand-t">찾았대</span><span class="scr-brand-s">수원대학교</span>
+  </div>
+    <div class="chat-hd">
     <button class="chat-back" onclick="closeAi()">←</button>
     <div style="flex:1"><div class="chat-nm" id="ai-title">비슷한 습득물 찾기</div></div>
   </div>
@@ -1263,7 +1266,10 @@
 
 <!-- 이용약관 · 개인정보 처리방침 · 사진/채팅 저장 안내 -->
 <div class="policy-scr" id="policy-scr">
-  <div class="chat-hd">
+  <div class="scr-brand" role="button" tabindex="0" title="홈으로" onclick="goHomeAll()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goHomeAll();}">
+    <img src="logo-centered.png" alt="수원대학교 로고"><span class="scr-brand-t">찾았대</span><span class="scr-brand-s">수원대학교</span>
+  </div>
+    <div class="chat-hd">
     <button class="chat-back" onclick="closePolicy()">←</button>
     <div style="flex:1"><div class="chat-nm" id="pl-title">개인정보 처리방침</div></div>
   </div>
@@ -1272,7 +1278,10 @@
 </div>
 <!-- 신고 -->
 <div class="report-scr" id="report-scr">
-  <div class="chat-hd">
+  <div class="scr-brand" role="button" tabindex="0" title="홈으로" onclick="goHomeAll()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goHomeAll();}">
+    <img src="logo-centered.png" alt="수원대학교 로고"><span class="scr-brand-t">찾았대</span><span class="scr-brand-s">수원대학교</span>
+  </div>
+    <div class="chat-hd">
     <button class="chat-back" onclick="closeReport()">←</button>
     <div style="flex:1"><div class="chat-nm">신고하기</div></div>
   </div>
@@ -1293,7 +1302,10 @@
 </div>
 
 <div class="support-scr" id="support-scr">
-  <div class="chat-hd">
+  <div class="scr-brand" role="button" tabindex="0" title="홈으로" onclick="goHomeAll()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goHomeAll();}">
+    <img src="logo-centered.png" alt="수원대학교 로고"><span class="scr-brand-t">찾았대</span><span class="scr-brand-s">수원대학교</span>
+  </div>
+    <div class="chat-hd">
     <button class="chat-back" onclick="closeSupport()">←</button>
     <div style="flex:1"><div class="chat-nm">고객센터</div></div>
   </div>
@@ -1314,7 +1326,10 @@
 
 <!-- 프로필 화면 -->
 <div class="profile-scr" id="profile-scr">
-  <div class="chat-hd">
+  <div class="scr-brand" role="button" tabindex="0" title="홈으로" onclick="goHomeAll()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goHomeAll();}">
+    <img src="logo-centered.png" alt="수원대학교 로고"><span class="scr-brand-t">찾았대</span><span class="scr-brand-s">수원대학교</span>
+  </div>
+    <div class="chat-hd">
     <button class="chat-back" onclick="closeProfile()">←</button>
     <div style="flex:1"><div class="chat-nm">프로필</div></div>
     <button class="chat-leave-btn chat-report-btn prof-report" id="prof-report-btn" onclick="openReport({user:ST.profAuthor})" hidden>신고</button>
@@ -2494,6 +2509,7 @@ function closeChatList(){
 }
 // 어느 화면에서든 로고를 누르면: 열린 화면을 모두 닫고 홈으로
 function goHomeAll(){
+  if(!ST.me){closePolicy();return;}   // 로그인 전(가입 화면에서 약관을 연 경우)은 약관만 닫는다
   if(document.getElementById('chat-scr').classList.contains('on'))closeChat();
   ['chatlist-scr','profile-scr','support-scr','notif-scr','ai-scr','report-scr','policy-scr','menu-ov','det-ov','reg-ov']
     .forEach(function(id){var el=document.getElementById(id);if(el)el.classList.remove('on');});
