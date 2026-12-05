@@ -134,6 +134,11 @@
     .card-title{font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
     .card-meta{font-size:13px;color:var(--ink-2);display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-variant-numeric:tabular-nums;}
     .card-meta b{color:var(--ink);font-weight:600;}
+    /* 긴 주소(예: 경기도 화성시 … (수원대학교))가 폰에서 오른쪽으로 넘치지 않게 줄바꿈 */
+    .card-meta .mi,.det-meta .mi,.ai-q-m .mi{white-space:normal;overflow-wrap:anywhere;min-width:0;max-width:100%;align-items:flex-start;}
+    .card-meta .mi .ic,.det-meta .mi .ic,.ai-q-m .mi .ic{margin-top:.18em;}
+    .ibox{flex-wrap:wrap;overflow-wrap:anywhere;} .ibox strong{min-width:0;}
+    .det-map-addr,.map-addr-label,.mt-row-m{overflow-wrap:anywhere;}
     .card-desc{font-size:13px;color:var(--ink-3);line-height:1.45;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
     .card-foot{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--ink-3);margin-top:2px;}
     .ft-item{display:inline-flex;align-items:center;gap:4px;cursor:pointer;}
@@ -201,6 +206,7 @@
     .fi::placeholder{color:var(--ink-3);}
     select.fi{appearance:none;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7'%3E%3Cpath d='M0 0l6 7 6-7z' fill='%238a9893'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 13px center;}
     textarea.fi{resize:none;line-height:1.6;}
+    textarea.fi.grow{min-height:96px;overflow:hidden;field-sizing:content;}
     .cc{font-size:11px;color:var(--ink-3);text-align:right;margin-top:4px;}
     .maprow{display:flex;align-items:center;gap:9px;padding:11px 13px;background:var(--brand-soft);border-radius:10px;font-size:13.5px;color:var(--brand-soft-ink);font-weight:500;}
     .maprow input{width:16px;height:16px;accent-color:var(--brand);cursor:pointer;}
@@ -1055,8 +1061,8 @@
       </div>
       <div class="fg">
         <div class="fl">상세 설명 <span style="font-size:11px;font-weight:400;color:var(--sub)">(선택)</span></div>
-        <textarea class="fi" id="fdesc" rows="3" placeholder="물건 특징, 발견 경위 등을 자세히 적어주세요" maxlength="200"
-                  oninput="document.getElementById('fdc').textContent=this.value.length"></textarea>
+        <textarea class="fi grow" id="fdesc" rows="3" placeholder="물건 특징, 발견 경위 등을 자세히 적어주세요" maxlength="200"
+                  oninput="document.getElementById('fdc').textContent=this.value.length;autoGrow(this)"></textarea>
         <div class="cc"><span id="fdc">0</span>/200</div>
       </div>
       <label class="maprow">
@@ -2731,7 +2737,7 @@ function openEditPost(id){
   document.getElementById('floc').value=p.location;
   document.getElementById('flc').textContent=p.location.length;
   document.getElementById('fdate').value=p.date;
-  document.getElementById('fdesc').value=p.desc||'';
+  document.getElementById('fdesc').value=p.desc||'';setTimeout(function(){autoGrow(document.getElementById('fdesc'));},0);
   document.getElementById('fdc').textContent=(p.desc||'').length;
   document.getElementById('tc-lost').classList.toggle('on',p.type==='lost');
   document.getElementById('tc-found').classList.toggle('on',p.type==='found');
@@ -3188,6 +3194,7 @@ function initDetMap(lat,lng){
 function openReg(){
   ST.regType='lost';ST.photoUrl=null;ST.editId=null;ST.mapCoords=null;
   ['fn','floc','fdesc'].forEach(function(id){document.getElementById(id).value='';});
+  autoGrow(document.getElementById('fdesc'));
   document.getElementById('fcat').value='';
   document.getElementById('fdate').value=new Date().toISOString().split('T')[0];
   ['fnc','flc','fdc'].forEach(function(id){document.getElementById(id).textContent='0';});
@@ -3294,17 +3301,20 @@ function setAiStatus(msg){
   el.style.display=msg?'block':'none';el.textContent=msg||'';
 }
 // 칸이 비어 있거나 직전 AI 값 그대로일 때만 채운다 (사용자가 고친 내용은 덮어쓰지 않음)
+// 글이 길어지면 칸도 아래로 늘어난다 (field-sizing 을 지원하지 않는 브라우저용)
+function autoGrow(el){if(!el||!el.classList||!el.classList.contains('grow'))return;el.style.height='auto';el.style.height=Math.max(96,el.scrollHeight+2)+'px';}
 function aiFill(id,cntId,val){
   var el=document.getElementById(id);if(!el||!val)return false;
   if(el.value&&el.value!==el.dataset.aiVal)return false;
   el.value=val;el.dataset.aiVal=val;
   var c=document.getElementById(cntId);if(c)c.textContent=val.length;
+  autoGrow(el);
   return true;
 }
 function aiClear(id,cntId){
   var el=document.getElementById(id);if(!el)return;
   if(el.value&&el.value===el.dataset.aiVal){el.value='';var c=document.getElementById(cntId);if(c)c.textContent='0';}
-  el.dataset.aiVal='';
+  el.dataset.aiVal='';autoGrow(el);
 }
 function timeBand(d){
   var h=d.getHours();
