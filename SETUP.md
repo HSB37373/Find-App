@@ -8,6 +8,7 @@
 | **Supabase** | Supabase 클라우드 (PostgreSQL · Auth · Realtime · Storage) | `SUPABASE_URL`·`SUPABASE_ANON` 을 넣음 → [6장](#6-supabase-로-운영하기) |
 
 어느 방식이든 사진 AI 자동완성(`api/analyze`)은 `server.py` 가 떠 있어야 동작합니다 (없으면 자동완성만 건너뜀).
+비슷한 글 찾기(유사도 매칭)의 사진 비교(`api/match/images`)도 같습니다. 이 기능은 Workers AI 멀티모달 임베딩(`@cf/google/embeddinggemma-2`, 환경변수 `CF_EMBED_MODEL`)을 쓰며 `CF_ACCOUNT_ID`·`CF_API_TOKEN` 이 없으면 사진 비교만 건너뛰고 글 내용으로만 비교합니다. 사진 벡터는 `data/imgvec.db` 에 캐시되고 하루 호출 상한은 `EMB_DAILY_CAP`(기본 3000)입니다.
 
 ## 목차
 

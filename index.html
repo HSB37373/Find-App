@@ -238,6 +238,9 @@
     .ai-note{display:flex;gap:8px;align-items:flex-start;border-radius:var(--radius);padding:10px 12px;font-size:12.5px;line-height:1.55;margin-bottom:10px;background:var(--info-soft);color:var(--info);}
     .ai-note .ic{margin-top:3px;}
     .ai-note.ok{background:var(--ok-soft);color:var(--ok);}
+    .ai-note.busy .ic{animation:ai-pulse 1.2s ease-in-out infinite;}
+    @keyframes ai-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+    @media (prefers-reduced-motion:reduce){.ai-note.busy .ic{animation:none;}}
     .ai-q{display:flex;gap:12px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px;margin-bottom:14px;}
     .ai-q-b{min-width:0;flex:1;display:flex;flex-direction:column;gap:4px;}
     .ai-q-n,.ai-nm{font-size:15px;font-weight:700;color:var(--ink);word-break:break-all;}
@@ -3183,6 +3186,11 @@ var AIM_UNKNOWN=.4;                      // 정보 없음(불일치 0점과 구�
 var AIM_MIN_TOTAL=60, AIM_MIN_IDENT=.7, AIM_TOP=3;
 var AIM_EARLY_OK=7;                      // 습득일이 분실일보다 이만큼(일)까지 앞서는 건 입력 시차로 보고 감점만 한다
 var AIM_LOC_SCALE=150;                   // m. 캠퍼스 안은 어디든 가까우므로 거리 점수는 150m 단위로 빨리 떨어뜨린다
+// 사진 점수(서버 /api/match/images, Workers AI 멀티모달 임베딩의 코사인 유사도). 측정값(원석 테스트셋): 사진↔사진 정답 중앙값 .91·오답 .82,
+// 글→사진 정답 .675·오답 .636 — 글→사진은 약해서 분실 글에 사진이 없을 때 보조로만(비중 10%).
+var AIM_W_IMG=.30, AIM_W_TXTIMG=.10;
+var AIM_IMG_HI=.90, AIM_IMG_LO=.75, AIM_TXTIMG_HI=.68, AIM_TXTIMG_LO=.60;
+var AIM_IMG_CANDS=10;                    // 서버에 보낼 후보 사진 수
 
 // 물품 종류. 위 규칙부터 찾고 찾은 글자는 지워서 '카드지갑'이 '카드'로 또 잡히지 않게 한다.
 var AIM_TYPES=[
@@ -3540,7 +3548,7 @@ function aimScore(q,p,aq){
   var ok=!gate&&identOk&&raw>=AIM_MIN_TOTAL&&evidence;
   var exclMsg=gate?gate.msg:(!ok&&conf.length?conf[0]:(!ok&&!evidence&&identOk&&raw>=AIM_MIN_TOTAL?'종류 외에 겹치는 특징(색·브랜드·설명)이 없어요':null));
   return {total:Math.round(raw),raw:raw,ok:ok,gate:gate,exclMsg:exclMsg,comp:comp,why:why,warn:conf.concat(warn),conf:conf,
-          uncertain:uncertain,sameType:sameType,evidence:evidence,used:AIM_W};
+          uncertain:uncertain,sameType:sameType,evidence:evidence,identOk:identOk,mult:mult,used:AIM_W};
 }
 // 추천 후보(최대 TOP 3, 기준을 못 넘으면 채우지 않음)와, 같은 종류인데 제외된 후보(이유 포함)를 함께 돌려준다.
 // q 가 분실물이면 습득물 중에서, 습득물이면 분실물 중에서 찾는다.
@@ -3548,14 +3556,45 @@ function aimRankFull(q,posts,me){
   var want=(q.type||'lost')!=='found'?'found':'lost',aq=aimAnalyze(q);
   var pool=posts.filter(function(p){return p.type===want&&p.status==='active'&&p.author!==me&&p.id!==q.id;})
     .map(function(p){return {post:p,r:aimScore(q,p,aq)};});
-  var byScore=function(a,b){return b.r.raw-a.r.raw||String(b.post.date).localeCompare(String(a.post.date));};
+  var out=aimPick(pool);out.want=want;out.pool=pool;
+  // 사진 비교 후보: 종류가 맞고 제외 사유가 없는 글 중 점수순 상위(사진 있는 것만)
+  out.imgCands=pool.filter(function(x){return x.post.img&&!x.r.gate&&(x.r.sameType||x.r.uncertain)&&x.r.raw>=40;})
+    .sort(aimByScore).slice(0,AIM_IMG_CANDS);
+  return out;
+}
+function aimByScore(a,b){return b.r.raw-a.r.raw||String(b.post.date).localeCompare(String(a.post.date));}
+function aimPick(pool){
   return {
-    want:want,
-    top:pool.filter(function(x){return x.r.ok;}).sort(byScore).slice(0,AIM_TOP),
-    excluded:pool.filter(function(x){return !x.r.ok&&x.r.sameType&&x.r.exclMsg;}).sort(byScore).slice(0,2)
+    top:pool.filter(function(x){return x.r.ok;}).sort(aimByScore).slice(0,AIM_TOP),
+    excluded:pool.filter(function(x){return !x.r.ok&&x.r.sameType&&x.r.exclMsg;}).sort(aimByScore).slice(0,2)
   };
 }
 function aimRank(q,posts,me){return aimRankFull(q,posts,me).top;}
+// 사진 유사도(0~1 코사인)를 점수에 반영해 다시 계산한다. mode 'img'=사진↔사진(비중 30%), 'txt'=내 글→사진(비중 10%)
+function aimImgScore(sim,mode){
+  var hi=mode==='txt'?AIM_TXTIMG_HI:AIM_IMG_HI,lo=mode==='txt'?AIM_TXTIMG_LO:AIM_IMG_LO;
+  return Math.max(0,Math.min(1,(sim-lo)/(hi-lo)));
+}
+function aimApplyImage(r,sim,mode){
+  if(sim==null||!isFinite(sim)||r.imgMode)return r;
+  var s=aimImgScore(sim,mode),w=mode==='txt'?AIM_W_TXTIMG:AIM_W_IMG,mult=r.mult;
+  r.comp.img=s;r.imgSim=sim;r.imgMode=mode;
+  if(mode==='img'){
+    if(s>=.99){r.evidence=true;r.why.unshift('사진이 많이 비슷해요');}
+    else if(s<=0){mult*=.7;r.conf.unshift('사진이 달라 보여요');r.warn.unshift('사진이 달라 보여요');}
+    else if(s>=.5)r.why.push('사진이 어느 정도 비슷해요');          // 점수는 올리되, 추천 근거로는 '많이 비슷'만 인정(색이 다른 같은 제품을 사진이 밀어 올리지 않게)
+    else r.warn.push('사진이 그다지 비슷하지 않아요');
+  }else{
+    if(s>=.99)r.why.push('내 글 설명과 이 사진이 잘 맞아요');
+    else if(s<=0)r.warn.push('내 글 설명과 이 사진이 잘 맞지 않아요');
+  }
+  var total=0;Object.keys(AIM_W).forEach(function(k){var v=r.comp[k];total+=AIM_W[k]*(1-w)*(v==null?AIM_UNKNOWN:v);});
+  total+=w*s;
+  r.raw=total*mult*100;r.total=Math.round(r.raw);
+  r.ok=!r.gate&&r.identOk&&r.raw>=AIM_MIN_TOTAL&&r.evidence;
+  r.exclMsg=r.gate?r.gate.msg:(!r.ok&&r.conf.length?r.conf[0]:(!r.ok&&!r.evidence?'종류 외에 겹치는 특징(색·브랜드·설명·사진)이 없어요':null));
+  return r;
+}
 // ==AI-MATCH-END==
 
 // ── 비슷한 글 찾기(유사도 매칭) 화면 ──
@@ -3581,11 +3620,36 @@ function openAiFromPost(id){
   var p=ST.posts.find(function(x){return x.id===id;});if(!p)return;
   closeDet();openAi(p);
 }
+var _aiSeq=0;
 function openAi(q,opt){
-  ST.aiQ=q;ST.aiOpt=opt||{};renderAi();
+  ST.aiQ=q;ST.aiOpt=opt||{};ST.aiRk=aimRankFull(q,ST.posts,ST.me);ST.aiImg={status:'idle'};
+  renderAi();
   document.getElementById('ai-scr').classList.add('on');
   document.getElementById('ai-body').scrollTop=0;
   document.querySelector('.fab-wrap').style.display='none';
+  aimFetchImages();
+}
+// 서버에 후보 사진 비교를 요청하고(내 글 사진↔후보 사진, 사진이 없으면 내 글→후보 사진) 결과를 점수에 반영해 다시 그린다.
+function aimFetchImages(){
+  var q=ST.aiQ,rk=ST.aiRk,seq=++_aiSeq;
+  var cands=rk.imgCands||[];
+  var text=q.img?null:((q.title||'')+' '+(q.desc||'')).trim();
+  if(!cands.length||(!q.img&&!text)){ST.aiImg={status:'none'};renderAi();return;}
+  ST.aiImg={status:'pending',n:cands.length};renderAi();
+  var body={query:{img:q.img||null,text:q.img?null:text},candidates:cands.map(function(x){return {id:x.post.id,img:x.post.img};})};
+  fetch('api/match/images',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+    .then(function(r){return r.ok?r.json():Promise.reject(r.status);})
+    .then(function(res){
+      if(seq!==_aiSeq)return;                                 // 그 사이 다른 글로 바뀜
+      if(!res||!res.available){ST.aiImg={status:'unavailable'};renderAi();return;}
+      var n=0;(res.sims||[]).forEach(function(sm){
+        var x=cands.filter(function(c){return c.post.id===sm.id;})[0];
+        if(x&&sm.sim!=null){aimApplyImage(x.r,sm.sim,res.mode);n++;}
+      });
+      var pick=aimPick(rk.pool);rk.top=pick.top;rk.excluded=pick.excluded;
+      ST.aiImg={status:'done',n:n,mode:res.mode};renderAi();
+    })
+    .catch(function(){if(seq===_aiSeq){ST.aiImg={status:'unavailable'};renderAi();}});
 }
 function closeAi(){
   document.getElementById('ai-scr').classList.remove('on');
@@ -3602,10 +3666,14 @@ function aimAfterPost(np){
 }
 function renderAi(){
   var q=ST.aiQ,opt=ST.aiOpt||{},el=document.getElementById('ai-body'),h='';
-  var isLost=(q.type||'lost')!=='found',rk=aimRankFull(q,ST.posts,ST.me),res=rk.top;
+  var isLost=(q.type||'lost')!=='found',rk=ST.aiRk||aimRankFull(q,ST.posts,ST.me),res=rk.top,im=ST.aiImg||{};
+  var imMsg=im.status==='pending'?'사진 '+im.n+'장을 AI로 비교하고 있어요…'
+    :im.status==='done'?(im.mode==='txt'?'내 글에 사진이 없어 글 내용과 후보 사진 '+im.n+'장을 비교했어요(참고용).':'후보 사진 '+im.n+'장을 AI로 비교해 점수에 반영했어요.')
+    :im.status==='unavailable'?'사진 비교를 지금은 쓸 수 없어 글 내용만으로 비교했어요.'
+    :'사진이 있는 후보가 없어 글 내용만으로 비교했어요.';
   document.getElementById('ai-title').textContent=aimLabel(q.type);
   if(opt.posted)h+='<div class="ai-note ok">'+ic('check')+' 게시물이 등록됐어요. '+(isLost?'비슷한 습득물':'이 물건을 찾는 분실 글')+' '+res.length+'건이 있어 먼저 보여 드려요.</div>';
-  h+='<div class="ai-note">'+ic('search')+' 물품 종류·브랜드·모델·색상·장소·날짜·설명을 비교해요. 사진은 아직 비교하지 않아요.</div>';
+  h+='<div class="ai-note'+(im.status==='pending'?' busy':'')+'">'+ic(im.status==='pending'?'image':'search')+' 물품 종류·브랜드·모델·색상·장소·날짜·설명을 비교해요. '+imMsg+'</div>';
   h+='<div class="ai-q">'+aimThumb(q)+'<div class="ai-q-b"><div class="badges"><span class="badge '+(isLost?'b-lost':'b-found')+'">내 글 · '+(isLost?'분실물':'습득물')+'</span>'
     +(q.category?'<span class="badge b-cat">'+esc(q.category)+'</span>':'')+'</div>'
     +'<div class="ai-q-n">'+esc(q.title)+'</div>'
@@ -3629,7 +3697,7 @@ function renderAi(){
         +'<details class="ai-det" onclick="event.stopPropagation()"><summary>점수 자세히</summary><div class="ai-chips">'
         +Object.keys(AIM_LBL).map(function(k){var v=r.comp[k];
           return v===null||v===undefined?'<span class="ai-chip off">'+AIM_LBL[k]+' 정보 없음</span>':'<span class="ai-chip">'+AIM_LBL[k]+' '+Math.round(v*100)+'</span>';}).join('')
-        +'<span class="ai-chip off">사진 미비교</span></div></details>'
+        +(r.comp.img!=null?'<span class="ai-chip">사진 '+Math.round(r.comp.img*100)+(r.imgMode==='txt'?' (글→사진)':'')+'</span>':'<span class="ai-chip off">'+(ST.aiImg&&ST.aiImg.status==='pending'?'사진 비교 중':'사진 미비교')+'</span>')+'</div></details>'
         +'</div>';
     });
   }
