@@ -57,6 +57,13 @@
     .hd-logo{display:flex;gap:10px;align-items:center;flex:1;min-width:0;cursor:pointer;border-radius:12px;}  /* 로고·찾았대 누르면 홈 */
     .hd-logo:focus-visible{outline:2px solid var(--brand);outline-offset:2px;}
     .hd-logo:active{opacity:.75;}
+    /* 채팅 화면 맨 위 브랜드 줄: 로고·찾았대를 누르면 홈 */
+    .scr-brand{display:flex;align-items:center;gap:8px;padding:8px 14px 6px;padding-top:calc(8px + env(safe-area-inset-top,0px));background:var(--surface);cursor:pointer;flex-shrink:0;}
+    .scr-brand:active{opacity:.75;} .scr-brand:focus-visible{outline:2px solid var(--brand);outline-offset:-2px;}
+    .scr-brand img{width:28px;height:28px;border-radius:8px;border:1px solid var(--line);background:#fff;object-fit:contain;}
+    .scr-brand-t{font-family:var(--font-brand);font-weight:700;font-size:19px;color:var(--brand);line-height:1;}
+    .scr-brand-s{font-size:10.5px;letter-spacing:.06em;color:var(--ink-3);font-weight:500;margin-top:3px;}
+    .scr-brand + .chat-hd{padding-top:6px;}
     .hd-icon{width:48px;height:48px;background:#fff;overflow:hidden;border-radius:12px;border:1px solid var(--line);display:grid;place-items:center;flex:none;}
     .hd-icon img,.auth-logo img,.usel-logo img{width:100%;height:100%;object-fit:contain;display:block;}
     .hd-title{font-family:var(--font-brand);font-weight:700;font-size:28px;letter-spacing:-.02em;color:var(--brand);line-height:1;}
@@ -1147,6 +1154,9 @@
 
 <!-- 채팅 -->
 <div class="chat-scr" id="chat-scr">
+  <div class="scr-brand" role="button" tabindex="0" title="홈으로" onclick="goHomeAll()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goHomeAll();}">
+    <img src="logo-centered.png" alt="수원대학교 로고"><span class="scr-brand-t">찾았대</span><span class="scr-brand-s">수원대학교</span>
+  </div>
   <div class="chat-hd">
     <button class="chat-back" onclick="closeChat()">←</button>
     <div class="chat-prof-btn" id="chat-prof-btn" onclick="openProfileFromChat()">
@@ -1212,6 +1222,9 @@
 
 <!-- 채팅 목록 -->
 <div class="chatlist-scr" id="chatlist-scr">
+  <div class="scr-brand" role="button" tabindex="0" title="홈으로" onclick="goHomeAll()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goHomeAll();}">
+    <img src="logo-centered.png" alt="수원대학교 로고"><span class="scr-brand-t">찾았대</span><span class="scr-brand-s">수원대학교</span>
+  </div>
   <div class="chat-hd">
     <button class="chat-back" onclick="closeChatList()">←</button>
     <div style="flex:1"><div class="chat-nm">메시지</div></div>
@@ -2468,6 +2481,14 @@ async function openChatList(){
 function closeChatList(){
   document.getElementById('chatlist-scr').classList.remove('on');
   document.querySelector('.fab-wrap').style.display='';
+}
+// 어느 화면에서든 로고를 누르면: 열린 화면을 모두 닫고 홈으로
+function goHomeAll(){
+  if(document.getElementById('chat-scr').classList.contains('on'))closeChat();
+  ['chatlist-scr','profile-scr','support-scr','notif-scr','ai-scr','report-scr','policy-scr','menu-ov','det-ov','reg-ov']
+    .forEach(function(id){var el=document.getElementById(id);if(el)el.classList.remove('on');});
+  document.querySelector('.fab-wrap').style.display='';
+  goHome();
 }
 function renderChatList(){
   var el=document.getElementById('chatlist-body');
