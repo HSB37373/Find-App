@@ -728,9 +728,60 @@
           <div class="auth-err" id="li-err">학번 또는 비밀번호가 올바르지 않습니다.</div>
         </div>
         <button class="auth-btn" id="li-btn" onclick="doLogin()">로그인</button>
-        <div class="auth-sw" onclick="switchAuthTab('signup')">
+        <div class="auth-sw" onclick="switchAuthTab('forgot')">비밀번호를 잊으셨나요? <span>비밀번호 찾기</span></div>
+        <div class="auth-sw" style="margin-top:8px" onclick="switchAuthTab('signup')">
           계정이 없으신가요? <span>회원가입</span>
         </div>
+      </div>
+      <!-- 비밀번호 찾기 1단계: 학교 이메일 -->
+      <div id="auth-forgot" style="display:none">
+        <div class="av-hd">
+          <div class="av-ic"><i data-ic="lock"></i></div>
+          <div class="av-title">비밀번호 찾기</div>
+          <div class="av-desc">가입할 때 쓴 학교 이메일을 입력하면<br>인증 코드를 보내 드려요.</div>
+        </div>
+        <div class="afg">
+          <div class="afl">학교 이메일 <span class="afl-sub"><a class="afl-link" href="https://mail.suwon.ac.kr/" target="_blank" rel="noopener noreferrer">학교 메일함 ↗</a></span></div>
+          <div class="afi-mail">
+            <input class="afi" id="fg-em" type="text" autocomplete="email" autocapitalize="off" spellcheck="false"
+                   placeholder="이메일 아이디" maxlength="64" oninput="this.value=this.value.replace(/@.*$|\s/g,'')"
+                   onkeydown="if(event.key==='Enter')doForgot()">
+            <span class="afi-dom" id="fg-dom">@suwon.ac.kr</span>
+          </div>
+          <div class="auth-err" id="fg-err">이메일을 확인해 주세요.</div>
+        </div>
+        <button class="auth-btn" id="fg-btn" onclick="doForgot()">인증 코드 받기</button>
+        <div class="auth-sw" onclick="switchAuthTab('login')">로그인으로 <span>돌아가기</span></div>
+      </div>
+      <!-- 비밀번호 찾기 2단계: 코드 + 새 비밀번호 -->
+      <div id="auth-reset" style="display:none">
+        <div class="av-hd">
+          <div class="av-ic"><i data-ic="shield"></i></div>
+          <div class="av-title">새 비밀번호 설정</div>
+          <div class="av-desc" id="rs-desc"><b id="rs-email"></b>(으)로<br>인증 코드를 보냈어요. 코드와 새 비밀번호를 입력해 주세요.</div>
+          <a class="av-mail-btn" href="https://mail.suwon.ac.kr/" target="_blank" rel="noopener noreferrer" id="rs-mail">학교 메일함 열기 (mail.suwon.ac.kr) ↗</a>
+        </div>
+        <div class="afg" id="rs-code-row">
+          <input class="afi av-code" id="rs-code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="인증 코드" maxlength="10"
+                 oninput="this.value=this.value.replace(/[^0-9]/g,'')">
+          <div class="auth-err" id="rs-code-err">인증 코드가 올바르지 않습니다.</div>
+        </div>
+        <div class="afg">
+          <div class="afl">새 비밀번호</div>
+          <input class="afi" id="rs-pw" type="password" placeholder="6자 이상" maxlength="72" autocomplete="new-password">
+        </div>
+        <div class="afg">
+          <div class="afl">새 비밀번호 확인</div>
+          <input class="afi" id="rs-pw2" type="password" placeholder="비밀번호를 다시 입력" maxlength="72" autocomplete="new-password" onkeydown="if(event.key==='Enter')doReset()">
+          <div class="auth-err" id="rs-pw-err">비밀번호가 일치하지 않습니다.</div>
+        </div>
+        <button class="auth-btn" id="rs-btn" onclick="doReset()">비밀번호 바꾸기</button>
+        <div class="av-links">
+          <span onclick="doForgot(true)">코드 다시 보내기</span>
+          <span class="av-dot">·</span>
+          <span onclick="switchAuthTab('login')">로그인으로</span>
+        </div>
+        <div class="av-dev" id="rs-dev" hidden></div>
       </div>
       <!-- 회원가입 -->
       <div id="auth-signup" style="display:none">
@@ -1306,6 +1357,8 @@ var serverApi={
   signup:function(b){return req('POST','api/auth/signup',b);},
   verify:function(b){return req('POST','api/auth/verify',b);},
   resend:function(email){return req('POST','api/auth/resend',{email:email});},
+  forgot:function(email){return req('POST','api/auth/forgot',{email:email});},
+  resetPassword:function(b){return req('POST','api/auth/reset',b);},
   login:function(b){return req('POST','api/auth/login',b);},
   me:function(){return req('GET','api/auth/me');},
   logout:function(){return req('POST','api/auth/logout');},
@@ -1486,6 +1539,7 @@ function makeSupabaseApi(sb){
     return {status:400,msg:'요청을 처리하지 못했어요. ('+msg+')'};
   }
   // Supabase Auth 오류 → 사용자에게 보여 줄 문장
+  var _recovery=false;
   function authFail(e,field){
     var c=(e&&e.code)||'',m=(e&&e.message)||'',s=m.match(/(\d+) seconds?/);
     var msg=c==='over_email_send_rate_limit'||s?(s?s[1]+'초 뒤에 다시 시도해 주세요.':'인증 메일을 너무 자주 보냈어요. 잠시 후 다시 시도해 주세요.')
@@ -1558,6 +1612,27 @@ function makeSupabaseApi(sb){
       var r=await sb.auth.resend({type:'signup',email:email});
       if(r.error)throw authFail(r.error,'code');
       return {email:email};
+    },
+    // 비밀번호 찾기: 재설정 메일(코드 또는 링크) → 코드면 verifyOtp(recovery), 링크면 앱이 열릴 때 복구 세션이 생긴다
+    forgot:async function(email){
+      var r=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+      if(r.error)throw authFail(r.error,'email');
+      return {email:email};
+    },
+    resetPassword:async function(b){
+      if(!_recovery){
+        var v=await sb.auth.verifyOtp({email:b.email,token:b.code,type:'recovery'});
+        if(v.error)throw authFail(v.error,'code');
+      }
+      var u=await sb.auth.updateUser({password:b.password});
+      if(u.error)throw authFail(u.error,'pw');
+      _recovery=false;
+      await sb.auth.signOut();
+      return {ok:true};
+    },
+    // 재설정 메일의 링크로 들어온 경우(복구 세션) → 코드 없이 새 비밀번호만 받는다
+    watchRecovery:function(cb){
+      sb.auth.onAuthStateChange(function(ev,sess){if(ev==='PASSWORD_RECOVERY'&&sess){_recovery=true;cb(sess.user&&sess.user.email||'');}});
     },
     login:async function(b){
       var bad={status:401,msg:'학번 또는 비밀번호가 올바르지 않습니다.'};
@@ -1640,11 +1715,10 @@ var API = (DEMO||USE_SUPABASE) ? null : serverApi;
 var _pendingEmail='';   // 인증 코드를 보낸 이메일
 
 function switchAuthTab(t){
-  document.getElementById('auth-login').style.display=t==='login'?'block':'none';
-  document.getElementById('auth-signup').style.display=t==='signup'?'block':'none';
-  document.getElementById('auth-verify').style.display=t==='verify'?'block':'none';
-  document.getElementById('atab-login').classList.toggle('on',t==='login');
-  document.getElementById('atab-signup').classList.toggle('on',t!=='login');
+  ['login','signup','verify','forgot','reset'].forEach(function(k){document.getElementById('auth-'+k).style.display=t===k?'block':'none';});
+  var loginSide=t==='login'||t==='forgot'||t==='reset';
+  document.getElementById('atab-login').classList.toggle('on',loginSide);
+  document.getElementById('atab-signup').classList.toggle('on',!loginSide);
   clearAuthErr();
 }
 function clearAuthErr(){document.querySelectorAll('.auth-err').forEach(function(e){e.classList.remove('on');});}
@@ -1733,6 +1807,58 @@ async function doVerify(){
     if(e.fields){switchAuthTab('signup');showSignupErr(e);toast(e.msg);return;}
     authErr('av-err',e.msg);
   }finally{setBusy('av-btn',false);}
+}
+
+// ── 비밀번호 찾기 ──
+var _resetEmail='';
+async function doForgot(again){
+  clearAuthErr();
+  if(DEMO){toast('데모 모드에서는 비밀번호 찾기를 쓸 수 없어요');return;}
+  var email=_resetEmail;
+  if(!again){
+    var local=document.getElementById('fg-em').value.trim().toLowerCase();
+    if(!/^[a-z0-9._%+-]+$/.test(local)){authErr('fg-err','학교 이메일의 @ 앞부분을 입력해 주세요.');return;}
+    email=local+'@'+SCHOOL_EMAIL_DOMAIN;
+  }
+  if(!email){switchAuthTab('forgot');return;}
+  if(!API.forgot){toast('지금은 비밀번호 찾기를 쓸 수 없어요');return;}
+  setBusy(again?'rs-btn':'fg-btn',true);
+  try{
+    var r=await API.forgot(email);
+    _resetEmail=email;
+    document.getElementById('rs-email').textContent=email;
+    document.getElementById('rs-code-row').hidden=false;document.getElementById('rs-mail').hidden=false;
+    var dv=document.getElementById('rs-dev');dv.hidden=!r.dev_code;dv.textContent=r.dev_code?'시험 모드(메일 서버 미설정): 인증 코드 '+r.dev_code:'';
+    if(!again){document.getElementById('rs-code').value='';document.getElementById('rs-pw').value='';document.getElementById('rs-pw2').value='';switchAuthTab('reset');}
+    toast(again?'인증 코드를 다시 보냈어요':'가입된 이메일이면 인증 코드를 보냈어요');
+  }catch(e){authErr(again?'rs-code-err':'fg-err',e.msg||'잠시 후 다시 시도해 주세요.');}
+  finally{setBusy(again?'rs-btn':'fg-btn',false);}
+}
+async function doReset(){
+  clearAuthErr();
+  var needCode=!document.getElementById('rs-code-row').hidden;
+  var code=document.getElementById('rs-code').value.trim(),pw=document.getElementById('rs-pw').value,pw2=document.getElementById('rs-pw2').value;
+  if(needCode&&code.length!==6){authErr('rs-code-err','메일로 받은 6자리 인증 코드를 입력해 주세요.');return;}
+  if(pw.length<6){authErr('rs-pw-err','비밀번호는 6자 이상이어야 해요.');return;}
+  if(pw!==pw2){authErr('rs-pw-err','비밀번호가 일치하지 않습니다.');return;}
+  setBusy('rs-btn',true);
+  try{
+    await API.resetPassword({email:_resetEmail,code:code,password:pw});
+    switchAuthTab('login');
+    document.getElementById('li-pw').value='';
+    toast('비밀번호를 바꿨어요. 새 비밀번호로 로그인해 주세요');
+  }catch(e){authErr(e.field==='pw'?'rs-pw-err':'rs-code-err',e.msg||'잠시 후 다시 시도해 주세요.');}
+  finally{setBusy('rs-btn',false);}
+}
+// 재설정 메일의 링크로 들어온 경우: 코드 입력 없이 새 비밀번호만
+function onRecoveryLink(email){
+  _resetEmail=email||'';
+  document.getElementById('rs-email').textContent=email||'내 계정';
+  document.getElementById('rs-desc').innerHTML='<b>'+esc(email||'내 계정')+'</b><br>새 비밀번호를 입력해 주세요.';
+  document.getElementById('rs-code-row').hidden=true;document.getElementById('rs-mail').hidden=true;
+  document.getElementById('rs-code').value='';document.getElementById('rs-pw').value='';document.getElementById('rs-pw2').value='';
+  document.getElementById('auth-scr').style.display='flex';
+  switchAuthTab('reset');
 }
 
 async function resendCode(){
@@ -3289,6 +3415,7 @@ function loadScript(src){
 // ── 초기화 ──
 (async function(){
   document.getElementById('su-dom').textContent='@'+SCHOOL_EMAIL_DOMAIN;
+  document.getElementById('fg-dom').textContent='@'+SCHOOL_EMAIL_DOMAIN;
   try{localStorage.removeItem('cjd2_session');}catch(e){}   // 예전 방식 세션 정리
   document.getElementById('univ-scr').style.display='none';
   switchAuthTab('login');
@@ -3307,6 +3434,7 @@ function loadScript(src){
     if(USE_SUPABASE){
       await loadScript(SUPABASE_JS);
       API=makeSupabaseApi(supabase.createClient(SUPABASE_URL,SUPABASE_ANON));
+      API.watchRecovery(onRecoveryLink);   // 비밀번호 재설정 메일의 링크로 들어온 경우
     }
     var u=await API.restore();
     if(u)await afterAuth(u.nickname);

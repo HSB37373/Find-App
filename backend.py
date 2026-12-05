@@ -90,6 +90,12 @@ create table if not exists pending_signups(          -- 인증 코드를 기다�
   attempts    integer not null default 0,
   sent_at     real not null,
   expires_at  real not null);
+create table if not exists pending_resets(           -- 비밀번호 찾기: 인증 코드를 기다리는 요청
+  email       text primary key,
+  code_hash   text not null,
+  attempts    integer not null default 0,
+  sent_at     real not null,
+  expires_at  real not null);
 create table if not exists sessions(
   token_hash  text primary key,
   user_id     integer not null references users(id) on delete cascade,
@@ -193,6 +199,7 @@ def init_db():
         now = time.time()
         con.execute("delete from sessions where expires_at < ?", (now,))
         con.execute("delete from pending_signups where expires_at < ?", (now - 86400,))
+        con.execute("delete from pending_resets where expires_at < ?", (now - 86400,))
         if not con.execute("select 1 from meta where key='seeded'").fetchone():
             seed_samples(con)
             con.execute("insert into meta(key, value) values('seeded', ?)", (str(int(now)),))
@@ -433,6 +440,12 @@ class VerifyIn(BaseModel):
     code: str
 
 
+class ResetIn(BaseModel):
+    email: str
+    code: str
+    password: str
+
+
 class EmailIn(BaseModel):
     email: str
 
@@ -532,6 +545,54 @@ def verify(body: VerifyIn, request: Request):
         return {"token": token, "user": {"id": cur.lastrowid, "nickname": p["nickname"]}}
     finally:
         con.close()
+
+
+@router.post("/api/auth/forgot")
+def forgot(body: EmailIn, request: Request):
+    """비밀번호 찾기 1단계: 가입된 학교 이메일이면 인증 코드를 보낸다.
+    가입 여부는 응답으로 구분되지 않게 같은 모양으로 답한다(계정 존재 여부 캐기 방지)."""
+    limit("forgot:" + client_ip(request), 10, 600)
+    email, now = body.email.strip().lower(), time.time()
+    with db() as con:
+        u = con.execute("select id from users where email = ? and is_sample = 0", (email,)).fetchone()
+        if not u:
+            return {"email": email}
+        pend = con.execute("select sent_at from pending_resets where email = ?", (email,)).fetchone()
+        if pend and now - pend["sent_at"] < CODE_COOLDOWN:
+            raise err(429, f"{int(CODE_COOLDOWN - (now - pend['sent_at'])) + 1}초 뒤에 다시 시도해 주세요.")
+        code = f"{secrets.randbelow(10 ** 6):06d}"
+        con.execute("insert or replace into pending_resets(email, code_hash, attempts, sent_at, expires_at) values(?,?,0,?,?)",
+                    (email, code_hash(email, code), now, now + CODE_TTL))
+    mail_budget(email, request)
+    send_code(email, code)
+    return code_response(email, code)
+
+
+@router.post("/api/auth/reset")
+def reset_password(body: ResetIn, request: Request):
+    """비밀번호 찾기 2단계: 코드가 맞으면 새 비밀번호로 바꾸고, 기존 로그인은 모두 풀어 버린다."""
+    limit("reset:" + client_ip(request), 20, 600)
+    email, code, pw, now = body.email.strip().lower(), body.code.strip(), body.password, time.time()
+    if not 6 <= len(pw) <= 72:
+        raise err(400, "비밀번호는 6~72자로 정해 주세요.", "pw")
+    with db() as con:
+        p = con.execute("select * from pending_resets where email = ?", (email,)).fetchone()
+        if not p or p["expires_at"] < now:
+            raise err(400, "인증 코드가 만료됐어요. 코드를 다시 받아 주세요.", "code")
+        if p["attempts"] >= CODE_MAX_TRIES:
+            raise err(400, "코드를 여러 번 틀렸어요. 코드를 다시 받아 주세요.", "code")
+        if not hmac.compare_digest(code_hash(email, code), p["code_hash"]):
+            con.execute("update pending_resets set attempts = attempts + 1 where email = ?", (email,))
+            con.commit()
+            raise err(400, "인증 코드가 틀렸어요.", "code")
+        u = con.execute("select id from users where email = ? and is_sample = 0", (email,)).fetchone()
+        if not u:
+            raise err(400, "가입 정보를 찾을 수 없어요.", "code")
+        con.execute("update users set pw_hash = ? where id = ?", (hash_pw(pw), u["id"]))
+        con.execute("delete from sessions where user_id = ?", (u["id"],))
+        con.execute("delete from pending_resets where email = ?", (email,))
+        con.commit()
+    return {"ok": True}
 
 
 @router.post("/api/auth/login")
