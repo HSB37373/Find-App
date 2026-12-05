@@ -967,7 +967,7 @@
       </div>
       <div class="div"></div>
       <label class="mt-check" id="reg-alert-row"><input type="checkbox" id="reg-alert" checked>
-        <span><b>비슷한 글이 올라오면 알려 주기</b><small>이 글과 비슷한 새 글이 보이면 종 모양 알림과 메시지로 알려 드려요. 앱이 열려 있을 때 확인하고, 다시 열면 그동안 올라온 글도 검사해요. 나중에 매칭 탭에서 글마다 끄고 켤 수 있어요.</small></span></label>
+        <span><b id="reg-alert-b">내 물건을 주운 글이 올라오면 바로 알려 주기</b><small id="reg-alert-s"></small></span></label>
       <button class="ai-find-btn" id="ai-find-btn" onclick="openAiFromForm()"><i data-ic="search"></i> 등록 전에 비슷한 습득물 찾아보기</button>
       <button class="sbtn" onclick="submitPost()">등록하기</button>
     </div>
@@ -3679,6 +3679,18 @@ function aimThumb(o){
 function syncAiBtn(){
   var b=document.getElementById('ai-find-btn');if(!b)return;
   b.innerHTML=ic('search')+' 등록 전에 '+aimLabel(ST.regType);
+  syncAlertCopy();
+}
+// 등록 폼 알림 체크 문구: 분실물·습득물에 맞춰 체크할 이유를 보여 준다
+var REG_ALERT_COPY={
+  lost:['내 물건을 주운 글이 올라오면 바로 알려 주기',
+        '누군가 비슷한 물건을 주워 올리면 종 모양 알림으로 바로 알려 드려요. 먼저 연락하는 사람이 물건을 되찾을 확률이 높아요. 앱이 열려 있을 때 확인하고, 다시 열면 그동안 올라온 글도 검사해요.'],
+  found:['이 물건을 찾는 사람이 나타나면 알려 주기',
+        '같은 물건을 잃어버렸다는 글이 올라오면 종 모양 알림으로 알려 드려요. 주인을 빨리 찾아 돌려줄 수 있고, 물건을 돌려주면 매너온도도 올라가요. 앱이 열려 있을 때 확인하고, 다시 열면 그동안 올라온 글도 검사해요.']
+};
+function syncAlertCopy(){
+  var c=REG_ALERT_COPY[ST.regType==='found'?'found':'lost'],b=document.getElementById('reg-alert-b'),sm=document.getElementById('reg-alert-s');
+  if(b)b.textContent=c[0];if(sm)sm.textContent=c[1]+' 나중에 매칭 탭에서 글마다 끄고 켤 수 있어요.';
 }
 function openAiFromForm(){
   var title=document.getElementById('fn').value.trim();
