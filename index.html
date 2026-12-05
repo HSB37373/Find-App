@@ -694,6 +694,27 @@
     .all-rv-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;font-size:14px;}
     .all-rv-hd b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
     @media (max-width:380px){.card{grid-template-columns:76px 1fr auto;}.thumb{width:76px;height:76px;}.stat{flex-basis:66px;}}
+    /* 폰 너비(≤430px): 탭·필터가 잘리지 않게 — 탭은 균등 분할, 보기 전환은 아이콘만, 상태 필터는 줄바꿈 */
+    @media (max-width:430px){
+      .tabs-row{gap:6px;}
+      .tabs{flex:1 1 auto;min-width:0;padding:3px;gap:0;}
+      .tabs-row .tab{flex:1 1 0;min-width:0;padding:8px 4px;font-size:13px;gap:3px;}
+      .tab-match .ic{width:13px;height:13px;}
+      .view-tg{padding:9px 11px;}
+      .view-tg span{display:none;}
+      .view-tg .ic{width:18px;height:18px;}
+      .filters{flex-wrap:wrap;row-gap:6px;overflow:visible;}
+      .filters .sep{display:none;}
+      .filters .f2{display:flex;gap:6px;flex-wrap:wrap;}
+      .fbtn{padding:7px 12px;font-size:13px;}
+      .pl-tabs .tabs{flex-wrap:wrap;gap:4px;padding:4px;}
+      .pl-tabs .tab{flex:1 1 auto;font-size:12.5px;padding:7px 8px;}
+      .chat-leave-btn{padding:7px 10px;font-size:12px;}
+      .chat-report-btn{margin-right:4px;}
+      .hd-right{gap:0;}
+      .hd-title{font-size:25px;}
+      .det-actions .act-btn{padding:10px 2px;font-size:11px;}
+    }
     @media (prefers-reduced-motion:reduce){.card,.menu-sheet,.toast{transition:none;}}
       [hidden]{display:none!important;}  /* 맨 끝: .feed/.map-panel 처럼 display 를 지정한 요소도 hidden 속성이 먹게 */
 </style>
@@ -4189,7 +4210,7 @@ function addDemoMatchSim(api){
 var POLICY_VERSION='2026-12-05';
 var CONSENT_REQUIRED=['terms','privacy','content'];
 var POLICY_DOCS={
-  terms:{title:'서비스 이용약관',html:
+  terms:{title:'서비스 이용약관',short:'이용약관',html:
     '<div class="pl-meta">시행일 '+POLICY_VERSION+' · 찾았대 팀(수원대학교 데이터과학부)</div>'
     +'<h3>1. 서비스</h3><p>찾았대는 수원대학교 구성원이 교내 분실물·습득물 정보를 올리고, 채팅으로 연락해 물건을 돌려주도록 돕는 서비스입니다. 물건의 반환과 그 과정의 약속은 당사자 사이의 일이며, 찾았대 팀은 거래를 중개하거나 보증하지 않습니다.</p>'
     +'<h3>2. 가입과 계정</h3><p>학교 이메일(@suwon.ac.kr) 인증을 거친 수원대 구성원만 가입할 수 있습니다. 계정과 비밀번호는 본인이 관리하며 다른 사람에게 빌려 줄 수 없습니다. 한 사람은 하나의 계정만 만듭니다.</p>'
@@ -4203,7 +4224,7 @@ var POLICY_DOCS={
     +'<h3>5. 게시물과 책임</h3><p>게시물·사진·채팅의 내용에 대한 책임은 작성자에게 있습니다. 작성자는 언제든 자신의 글과 채팅방을 삭제할 수 있습니다. 팀은 약관 위반 글을 삭제할 수 있습니다.</p>'
     +'<h3>6. 서비스 변경·중단</h3><p>학과 챌린지 과제로 운영되는 서비스로, 운영 기간과 기능은 사전 안내 후 바뀌거나 종료될 수 있습니다. 종료 시 저장된 개인정보는 개인정보 처리방침에 따라 삭제합니다.</p>'
     +'<h3>7. 문의</h3><p>설정 › 고객센터에서 문의·개선 제안·신고를 접수할 수 있습니다.</p>'},
-  privacy:{title:'개인정보 처리방침',html:
+  privacy:{title:'개인정보 처리방침',short:'개인정보',html:
     '<div class="pl-meta">시행일 '+POLICY_VERSION+' · 개인정보 보호책임자: 찾았대 팀장(수원대학교 데이터과학부) · 연락: 설정 › 고객센터 / findappusw@gmail.com</div>'
     +'<h3>1. 수집하는 항목과 목적</h3><div class="pl-tbl"><table><tr><th>항목</th><th>목적</th><th>수집 시점</th></tr>'
     +'<tr><td>학번, 학교 이메일, 닉네임, 비밀번호(암호화 저장)</td><td>수원대 구성원 확인, 로그인, 이용자 식별</td><td>가입</td></tr>'
@@ -4224,7 +4245,7 @@ var POLICY_DOCS={
     +'<h3>5. 이용자의 권리</h3><p>자신의 게시물·채팅은 앱에서 직접 수정·삭제할 수 있습니다. 개인정보 열람·정정·삭제, 동의 철회(계정 삭제)는 고객센터로 요청하면 처리합니다. 동의하지 않으면 가입할 수 없습니다.</p>'
     +'<h3>6. 안전 조치</h3><p>비밀번호 암호화 저장, 학교 이메일 인증, 행 단위 접근 제어(RLS)로 본인 데이터만 접근, 사진 파일 검증과 업로드 제한, 출처 검사와 호출 제한, 콘텐츠 보안 정책(CSP)을 적용하고 있습니다.</p>'
     +'<h3>7. 변경</h3><p>방침이 바뀌면 앱 안에서 다시 안내하고 필요한 경우 다시 동의를 받습니다.</p>'},
-  content:{title:'게시물 사진·채팅 저장 안내',html:
+  content:{title:'게시물 사진·채팅 저장 안내',short:'사진·채팅 저장',html:
     '<div class="pl-meta">시행일 '+POLICY_VERSION+'</div>'
     +'<h3>무엇이 저장되나요</h3><ul><li>게시물에 올린 <b>사진</b>은 파일 저장소에 저장되고, 글과 함께 가입한 구성원 모두에게 보입니다.</li>'
     +'<li><b>채팅 메시지와 채팅 사진</b>은 서버 데이터베이스에 저장됩니다. 상대와 내가 다시 볼 수 있어야 하고, 분쟁이나 신고가 생겼을 때 사실 확인에 필요하기 때문입니다.</li>'
@@ -4237,7 +4258,7 @@ var _plFrom=null;
 function openPolicy(doc){
   doc=POLICY_DOCS[doc]?doc:'privacy';
   document.getElementById('pl-tabs').innerHTML=Object.keys(POLICY_DOCS).map(function(k){
-    return '<span class="tab'+(k===doc?' on':'')+'" role="tab" data-k="'+k+'" onclick="openPolicy(this.dataset.k)">'+POLICY_DOCS[k].title+'</span>';}).join('');
+    return '<span class="tab'+(k===doc?' on':'')+'" role="tab" data-k="'+k+'" onclick="openPolicy(this.dataset.k)">'+(POLICY_DOCS[k].short||POLICY_DOCS[k].title)+'</span>';}).join('');
   document.getElementById('pl-title').textContent=POLICY_DOCS[doc].title;
   document.getElementById('pl-body').innerHTML=POLICY_DOCS[doc].html;
   document.getElementById('pl-body').scrollTop=0;
