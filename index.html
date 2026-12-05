@@ -627,6 +627,10 @@
     .afi:focus{border-color:var(--brand);}
     .afi::placeholder{color:var(--ink-3);}
     .auth-err{font-size:12px;color:var(--bad);margin-top:5px;display:none;}
+    .afl-link{color:var(--brand);font-weight:600;text-decoration:underline;text-underline-offset:2px;}
+    .av-mail-btn{display:flex;align-items:center;justify-content:center;gap:6px;margin:12px auto 0;max-width:320px;padding:11px 14px;border-radius:12px;background:var(--brand-soft);color:var(--brand-soft-ink);font-size:14px;font-weight:600;text-decoration:none;}
+    .av-mail-btn:active{opacity:.85;}
+    .av-mail-hint{font-size:12px;color:var(--ink-3);line-height:1.5;margin-top:8px;text-align:center;}
     .auth-err.on{display:block;}
     .auth-btn{margin-top:6px;}
     .auth-sw{text-align:center;margin-top:16px;font-size:13px;color:var(--ink-2);cursor:pointer;}
@@ -737,7 +741,7 @@
           <div class="auth-err" id="su-id-err">이미 가입된 학번입니다.</div>
         </div>
         <div class="afg">
-          <div class="afl">학교 이메일 <span class="afl-sub">본인 인증 코드를 보내 드려요</span></div>
+          <div class="afl">학교 이메일 <span class="afl-sub">본인 인증 코드를 보내 드려요 · <a class="afl-link" href="https://mail.suwon.ac.kr/" target="_blank" rel="noopener noreferrer">학교 메일함 ↗</a></span></div>
           <div class="afi-mail">
             <input class="afi" id="su-em" type="text" autocomplete="email" autocapitalize="off" spellcheck="false"
                    placeholder="이메일 아이디" maxlength="64"
@@ -780,6 +784,8 @@
           <div class="av-ic"><i data-ic="shield"></i></div>
           <div class="av-title">학교 이메일 인증</div>
           <div class="av-desc"><b id="av-email"></b>(으)로<br>인증 코드를 보냈어요. 메일에 적힌 숫자를 입력해 주세요.</div>
+          <a class="av-mail-btn" href="https://mail.suwon.ac.kr/" target="_blank" rel="noopener noreferrer">학교 메일함 열기 (mail.suwon.ac.kr) ↗</a>
+          <div class="av-mail-hint">메일이 안 보이면 스팸함도 확인해 주세요. 메일함은 새 탭으로 열리니 코드를 복사해 이 화면에 붙여 넣으면 돼요.</div>
         </div>
         <div class="afg">
           <input class="afi av-code" id="av-code" type="text" inputmode="numeric" autocomplete="one-time-code"
