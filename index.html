@@ -1251,7 +1251,10 @@
 
 <!-- 알림: 내 글과 비슷한 새 글 -->
 <div class="notif-scr" id="notif-scr">
-  <div class="chat-hd">
+  <div class="scr-brand" role="button" tabindex="0" title="홈으로" onclick="goHomeAll()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goHomeAll();}">
+    <img src="logo-centered.png" alt="수원대학교 로고"><span class="scr-brand-t">찾았대</span><span class="scr-brand-s">수원대학교</span>
+  </div>
+    <div class="chat-hd">
     <button class="chat-back" onclick="closeNotif()">←</button>
     <div style="flex:1"><div class="chat-nm">알림</div></div>
   </div>
