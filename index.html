@@ -282,12 +282,17 @@
     .ai-empty-t{font-size:15px;font-weight:700;color:var(--ink);margin-bottom:8px;}
     .ai-empty-s{font-size:13px;line-height:1.7;}
     /* 매칭 탭 · 비슷한 글 알림 */
-    .nav-in{grid-template-columns:repeat(6,1fr);} .nav-btn{font-size:11px;padding:10px 2px 8px;position:relative;}
-    .nav-dot{position:absolute;top:8px;right:calc(50% - 16px);width:8px;height:8px;border-radius:50%;background:var(--bad);display:none;}
+    .tab-match{position:relative;}
+    .nav-dot{position:absolute;top:5px;right:6px;width:8px;height:8px;border-radius:50%;background:var(--bad);display:none;}
     .nav-dot.on{display:block;}
-    .match-scr,.notif-scr{position:fixed;inset:0;max-width:560px;margin:0 auto;background:var(--bg);display:none;flex-direction:column;z-index:2400;}
-    .match-scr.on,.notif-scr.on{display:flex;}
-    .mt-body{flex:1;overflow-y:auto;padding:14px 16px 32px;}
+    .view-match .filters,.view-match .summary,.view-match .view-tg{display:none;}
+    .match-panel .mt-body{padding:4px 0 24px;}
+    .notif-scr{position:fixed;inset:0;max-width:560px;margin:0 auto;background:var(--bg);display:none;flex-direction:column;z-index:2400;}
+    .notif-scr.on{display:flex;}
+    .notif-scr .mt-body{flex:1;overflow-y:auto;padding:14px 16px 32px;}
+    .menu-onoff{font-size:12px;font-weight:700;color:var(--ink-3);margin-right:8px;letter-spacing:.04em;}
+    .menu-item .sw{flex:none;}
+    .menu-item-label small{display:block;font-size:12px;font-weight:400;color:var(--ink-3);margin-top:2px;}
     .mt-row{display:flex;gap:12px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;margin-bottom:8px;cursor:pointer;}
     .mt-row:active{background:var(--chip);}
     .mt-row .ai-th{width:52px;height:52px;}
@@ -785,7 +790,6 @@
         <button class="hd-chat-btn" onclick="openChatList()" aria-label="메시지">
           <i data-ic="message-circle"></i><span class="chat-cnt" id="chat-cnt"></span>
         </button>
-        <button class="icon-btn" onclick="toggleTheme()" aria-label="테마 전환"><i data-ic="moon"></i></button>
         <button class="hd-menu-btn" onclick="openMenu()" aria-label="메뉴"><i data-ic="menu"></i><span class="chat-cnt" id="menu-cnt"></span></button>
         <span id="user-nm" style="display:none"></span>
       </div>
@@ -807,6 +811,7 @@
         <div class="tab on" onclick="setTab('all',this)">전체</div>
         <div class="tab" onclick="setTab('lost',this)">분실물</div>
         <div class="tab" onclick="setTab('found',this)">습득물</div>
+        <div class="tab tab-match" id="tab-match" onclick="setView('match')" title="내 글과 비슷한 글 찾기"><i data-ic="search"></i>매칭<span class="nav-dot" id="nav-match-dot"></span></div>
       </div>
       <button class="view-tg" id="view-tg" aria-pressed="false" onclick="toggleView()" title="목록/지도 보기 전환"><i data-ic="map"></i><span id="view-tg-l">지도</span></button>
     </div>
@@ -838,6 +843,7 @@
     <div class="summary"><h2 id="feed-title">분실물·습득물</h2><span class="n" id="feed-n"></span></div>
     <div class="feed" id="feed"></div>
     <!-- 지도 보기: 위 탭·필터·검색 결과를 핀으로 보여준다 -->
+    <div class="match-panel" id="match-panel" hidden><div class="mt-body" id="mt-body"></div></div>
     <div class="map-panel" id="map-panel" hidden>
       <div class="all-map-legend" id="all-map-legend"></div>
       <div id="all-map"></div>
@@ -853,7 +859,6 @@
 <nav class="fab-wrap"><div class="nav-in">
   <button class="nav-btn" id="nav-home" aria-pressed="true" onclick="goHome()"><i data-ic="home"></i>홈</button>
   <button class="nav-btn" id="nav-map" aria-pressed="false" onclick="setView('map')"><i data-ic="map"></i>지도</button>
-  <button class="nav-btn" id="nav-match" onclick="openMatch()"><i data-ic="search"></i>매칭<span class="nav-dot" id="nav-match-dot"></span></button>
   <button class="nav-btn fab" onclick="openReg()"><span class="plus"><i data-ic="plus"></i></span>등록</button>
   <button class="nav-btn" onclick="openChatList()"><i data-ic="message-circle"></i>메시지</button>
   <button class="nav-btn" onclick="openProfile(ST.me)"><i data-ic="user"></i>내 정보</button>
@@ -1052,6 +1057,11 @@
       <div class="menu-item-label">내 프로필</div>
       <span class="menu-item-arr">›</span>
     </div>
+    <div class="menu-item" onclick="toggleTheme()" role="switch" aria-checked="false" id="menu-theme">
+      <div class="menu-item-icon"><i data-ic="moon"></i></div>
+      <div class="menu-item-label">다크 모드<small>화면을 어둡게 보여요</small></div>
+      <span class="menu-onoff" id="theme-onoff">OFF</span><span class="sw" id="theme-sw"></span>
+    </div>
     <div class="menu-item" onclick="closeMenu();openSupport()">
       <div class="menu-item-icon"><i data-ic="heart-handshake"></i></div>
       <div class="menu-item-label">고객센터<span class="menu-dot" id="menu-dot"></span></div>
@@ -1082,15 +1092,6 @@
   <div class="ai-body" id="ai-body"></div>
 </div>
 
-<!-- 매칭 탭: 내 글로 찾기 · 글 올리지 않고 찾기 · 알림 설정 -->
-<div class="match-scr" id="match-scr">
-  <div class="chat-hd">
-    <button class="chat-back" onclick="closeMatch()">←</button>
-    <div style="flex:1"><div class="chat-nm">비슷한 글 찾기</div></div>
-    <button class="hd-chat-btn" onclick="openNotif()" aria-label="알림"><i data-ic="bell"></i><span class="chat-cnt" id="bell-cnt2"></span></button>
-  </div>
-  <div class="mt-body" id="mt-body"></div>
-</div>
 <!-- 알림: 내 글과 비슷한 새 글 -->
 <div class="notif-scr" id="notif-scr">
   <div class="chat-hd">
@@ -1670,7 +1671,7 @@ async function doLogout(){
   stopChatPoll();stopRoomPoll();stopWatch();stopPostPoll();
   ST.me=''; ST.posts=[]; ST.rooms={}; ST.roomList=[]; ST.univ=''; ST.notif=null; syncBell();
   _viewedPosts.clear();
-  ['chat-scr','chatlist-scr','profile-scr','det-ov','menu-ov','match-scr','notif-scr','ai-scr'].forEach(function(id){document.getElementById(id).classList.remove('on');});
+  ['chat-scr','chatlist-scr','profile-scr','det-ov','menu-ov','notif-scr','ai-scr'].forEach(function(id){document.getElementById(id).classList.remove('on');});
   document.getElementById('app').style.display='none';
   document.getElementById('univ-scr').style.display='none';
   document.getElementById('auth-scr').style.display='flex';
@@ -2065,7 +2066,9 @@ function render(){
   var ft=document.getElementById('feed-title'),fnn=document.getElementById('feed-n');
   if(ft)ft.textContent=ST.tab==='lost'?'분실물':ST.tab==='found'?'습득물':'분실물·습득물';
   if(fnn)fnn.textContent=ps.length?ps.length+'개':'';
-  var mp=document.getElementById('map-panel');
+  var mp=document.getElementById('map-panel'),mt=document.getElementById('match-panel');
+  if(ST.view==='match'){ el.hidden=true; mp.hidden=true; mt.hidden=false; renderMatch(); return; }  // 매칭 보기
+  mt.hidden=true;
   if(ST.view==='map'){ el.hidden=true; mp.hidden=false; renderMap(ps); return; }  // 지도 보기: 같은 필터 결과를 핀으로
   el.hidden=false; mp.hidden=true;
   if(!ps.length){
@@ -2101,6 +2104,7 @@ function setStat(k){
   var tabMap={all:'all',lost:'lost',found:'found',done:'all'};
   var sfMap={all:'all',lost:'active',found:'active',done:'resolved'};
   ST.tab=tabMap[k]; ST.sf=sfMap[k]; ST.cf=''; ST.q='';
+  if(ST.view==='match'){ST.view='list';applyViewUI();}
   if(document.getElementById('si'))document.getElementById('si').value='';
   document.querySelectorAll('.stat').forEach(function(x){x.classList.remove('on');});
   document.getElementById('st-'+k).classList.add('on');
@@ -2113,7 +2117,8 @@ function setStat(k){
 }
 function setTab(t,el){
   ST.tab=t;
-  document.querySelectorAll('.tab').forEach(function(x){x.classList.remove('on');});el.classList.add('on');
+  if(ST.view==='match'){ST.view='list';applyViewUI();}   // 매칭 보기에서 필터 탭을 누르면 목록으로
+  document.querySelectorAll('.tabs-row .tab').forEach(function(x){x.classList.remove('on');});el.classList.add('on');
   document.querySelectorAll('.stat').forEach(function(x){x.classList.remove('on');});
   render();
 }
@@ -2181,7 +2186,7 @@ async function openDet(id){
 }
 function closeDet(){
   document.getElementById('det-ov').classList.remove('on');
-  var busy=['profile-scr','ai-scr','match-scr','notif-scr'].some(function(id){return document.getElementById(id).classList.contains('on');});
+  var busy=['profile-scr','ai-scr','notif-scr'].some(function(id){return document.getElementById(id).classList.contains('on');});
   if(!busy) document.querySelector('.fab-wrap').style.display='';
 }
 function openMenu(){
@@ -2200,7 +2205,6 @@ function closeMenu(){
     ||document.getElementById('profile-scr').classList.contains('on')
     ||document.getElementById('support-scr').classList.contains('on')
     ||document.getElementById('ai-scr').classList.contains('on')
-    ||document.getElementById('match-scr').classList.contains('on')
     ||document.getElementById('notif-scr').classList.contains('on')
     ||document.getElementById('det-ov').classList.contains('on')
     ||document.getElementById('reg-ov').classList.contains('on');
@@ -3218,7 +3222,10 @@ function toggleSearch(){
 function applyTheme(t){
   if(t) document.documentElement.setAttribute('data-theme',t); else document.documentElement.removeAttribute('data-theme');
   var dark=t?t==='dark':(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
-  document.querySelectorAll('button[aria-label="테마 전환"]').forEach(function(b){b.innerHTML=ic(dark?'sun':'moon');});
+  var sw=document.getElementById('theme-sw'),lb=document.getElementById('theme-onoff'),row=document.getElementById('menu-theme');
+  if(sw)sw.classList.toggle('on',!!dark);
+  if(lb)lb.textContent=dark?'ON':'OFF';
+  if(row){row.setAttribute('aria-checked',String(!!dark));var ico=row.querySelector('.menu-item-icon');if(ico)ico.innerHTML=ic(dark?'sun':'moon');}
 }
 function toggleTheme(){
   var cur=document.documentElement.getAttribute('data-theme');
@@ -3705,10 +3712,10 @@ function aimFetchImages(){
 }
 function closeAi(){
   document.getElementById('ai-scr').classList.remove('on');
-  var busy=['reg-ov','det-ov','profile-scr','chatlist-scr','chat-scr','support-scr','match-scr','notif-scr'].some(function(id){
+  var busy=['reg-ov','det-ov','profile-scr','chatlist-scr','chat-scr','support-scr','notif-scr'].some(function(id){
     return document.getElementById(id).classList.contains('on');});
   if(!busy)document.querySelector('.fab-wrap').style.display='';
-  if(document.getElementById('match-scr').classList.contains('on'))renderMatch();
+  if(ST.view==='match')renderMatch();
 }
 // 등록 직후: 비슷한 글이 있으면 바로 보여 준다(없으면 조용히 넘어간다)
 function aimAfterPost(np){
@@ -3815,7 +3822,7 @@ async function refreshPosts(){
     var changed=fresh.length>0||list.length!==ST.posts.length||list.some(function(p,i){var o=ST.posts[i];return !o||o.id!==p.id||o.status!==p.status;});
     if(changed){ST.posts=list;fixSampleCoords();if(!document.getElementById('det-ov').classList.contains('on'))render();}
     if(fresh.length)checkNewMatches(fresh,false);
-    if(changed&&document.getElementById('match-scr').classList.contains('on'))renderMatch();
+    if(changed&&ST.view==='match')renderMatch();
   }catch(e){}finally{_refreshing=false;}
 }
 function startPostPoll(){stopPostPoll();_postPoll=setInterval(function(){if(ST.me&&!document.hidden)refreshPosts();},45000);}
@@ -3823,24 +3830,15 @@ function stopPostPoll(){if(_postPoll){clearInterval(_postPoll);_postPoll=null;}}
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&ST.me&&ST.notif)refreshPosts();});
 
 // 매칭 탭
-function openMatch(){
-  renderMatch();
-  document.getElementById('match-scr').classList.add('on');
-  document.getElementById('mt-body').scrollTop=0;
-  document.querySelector('.fab-wrap').style.display='none';
-}
-function closeMatch(){
-  document.getElementById('match-scr').classList.remove('on');
-  var busy=['chat-scr','chatlist-scr','profile-scr','support-scr','notif-scr'].some(function(id){return document.getElementById(id).classList.contains('on');});
-  if(!busy)document.querySelector('.fab-wrap').style.display='';
-}
+function openMatch(){setView('match');}
+function closeMatch(){if(ST.view==='match')setView('list');}
 function mtVal(id){var el=document.getElementById(id);return el?el.value:'';}
 function setMtType(t){ST._mtTitle=mtVal('mt-title');ST._mtDesc=mtVal('mt-desc');ST._mtDate=mtVal('mt-date');_mtType=t;renderMatch();}
 function renderMatch(){
   var el=document.getElementById('mt-body'),h='';
   var mine=ST.posts.filter(function(p){return p.author===ST.me&&p.status==='active';}).sort(function(a,b){return b.id-a.id;});
   var today=new Date().toISOString().split('T')[0];
-  h+='<div class="sp-intro">내 글과 비슷한 글을 종류·브랜드·색상·장소·날짜·설명, 그리고 사진(AI)으로 찾아요. 비슷한 새 글이 올라오면 종 모양 알림으로 알려 드려요.</div>';
+  h+='<div class="sp-intro">내 글과 비슷한 글을 종류·브랜드·색상·장소·날짜·설명, 그리고 사진(AI)으로 찾아요. 비슷한 새 글이 올라오면 위쪽 종 모양 알림으로 알려 드려요.</div>';
   h+='<div class="sp-h" style="margin-top:0">내 글로 찾기 <span class="n">진행 중 '+mine.length+'건</span></div>';
   if(!mine.length)h+='<div class="ai-empty" style="padding:18px 10px 10px">'+ic('inbox')+'<div class="ai-empty-t">진행 중인 내 글이 없어요</div><div class="ai-empty-s">글을 등록하면 비슷한 글을 바로 찾아 주고, 나중에 올라오는 글도 알려 드려요.</div></div>';
   mine.forEach(function(p){
@@ -3885,7 +3883,7 @@ function openNotif(){
 }
 function closeNotif(){
   document.getElementById('notif-scr').classList.remove('on');
-  var busy=['chat-scr','chatlist-scr','profile-scr','support-scr','match-scr'].some(function(id){return document.getElementById(id).classList.contains('on');});
+  var busy=['chat-scr','chatlist-scr','profile-scr','support-scr'].some(function(id){return document.getElementById(id).classList.contains('on');});
   if(!busy)document.querySelector('.fab-wrap').style.display='';
 }
 function renderNotif(){
@@ -4027,18 +4025,27 @@ function renderInquiries(){
 function goHome(){ ST.view='list'; try{localStorage.setItem('cjd2_view','list');}catch(e){} applyViewUI(); setStat('all'); window.scrollTo({top:0,behavior:'smooth'}); }
 // ── 목록/지도 보기 전환 ──
 function applyViewUI(){
-  var map=ST.view==='map';
+  var map=ST.view==='map',match=ST.view==='match';
   var tg=document.getElementById('view-tg');
   if(tg){tg.setAttribute('aria-pressed',map?'true':'false');tg.innerHTML=ic(map?'list':'map')+'<span id="view-tg-l">'+(map?'목록':'지도')+'</span>';}
   var nh=document.getElementById('nav-home'),nm=document.getElementById('nav-map');
   if(nh)nh.setAttribute('aria-pressed',map?'false':'true');
   if(nm)nm.setAttribute('aria-pressed',map?'true':'false');
+  document.body.classList.toggle('view-match',match);
+  // 탭 표시: 매칭이면 매칭 탭만, 아니면 현재 필터(전체/분실물/습득물) 탭
+  var tm=document.getElementById('tab-match');
+  if(tm){tm.classList.toggle('on',match);}
+  document.querySelectorAll('.tabs-row .tab:not(.tab-match)').forEach(function(x){
+    var k=/'(all|lost|found)'/.exec(x.getAttribute('onclick')||'');
+    x.classList.toggle('on',!match&&!!k&&k[1]===ST.tab);
+  });
 }
 function setView(v){
-  ST.view=v==='map'?'map':'list';
-  try{localStorage.setItem('cjd2_view',ST.view);}catch(e){}
+  ST.view=v==='map'?'map':v==='match'?'match':'list';
+  try{localStorage.setItem('cjd2_view',ST.view==='match'?'list':ST.view);}catch(e){}
   applyViewUI();
-  if(ST.view==='list')hideAllRoadview();
+  if(ST.view!=='map')hideAllRoadview();
+  if(ST.view==='match')window.scrollTo({top:0,behavior:'smooth'});
   render();
 }
 function toggleView(){setView(ST.view==='map'?'list':'map');}
