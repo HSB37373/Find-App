@@ -281,6 +281,35 @@
     .ai-empty>.ic{font-size:44px;color:var(--ink-3);margin-bottom:12px;}
     .ai-empty-t{font-size:15px;font-weight:700;color:var(--ink);margin-bottom:8px;}
     .ai-empty-s{font-size:13px;line-height:1.7;}
+    /* 매칭 탭 · 비슷한 글 알림 */
+    .nav-in{grid-template-columns:repeat(6,1fr);} .nav-btn{font-size:11px;padding:10px 2px 8px;position:relative;}
+    .nav-dot{position:absolute;top:8px;right:calc(50% - 16px);width:8px;height:8px;border-radius:50%;background:var(--bad);display:none;}
+    .nav-dot.on{display:block;}
+    .match-scr,.notif-scr{position:fixed;inset:0;max-width:560px;margin:0 auto;background:var(--bg);display:none;flex-direction:column;z-index:2400;}
+    .match-scr.on,.notif-scr.on{display:flex;}
+    .mt-body{flex:1;overflow-y:auto;padding:14px 16px 32px;}
+    .mt-row{display:flex;gap:12px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;margin-bottom:8px;cursor:pointer;}
+    .mt-row:active{background:var(--chip);}
+    .mt-row .ai-th{width:52px;height:52px;}
+    .mt-row-b{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;}
+    .mt-row-t{font-size:14.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+    .mt-row-m{font-size:12px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+    .mt-cnt{flex:none;font-size:12px;font-weight:700;padding:4px 9px;border-radius:999px;background:var(--brand-soft);color:var(--brand-soft-ink);}
+    .mt-cnt.zero{background:var(--chip);color:var(--ink-3);font-weight:500;}
+    .mt-seg{margin-bottom:12px;} .mt-seg .tab{flex:1;}
+    .mt-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;cursor:pointer;font-size:14px;font-weight:600;}
+    .mt-toggle small{display:block;color:var(--ink-3);font-size:12px;font-weight:400;margin-top:3px;line-height:1.5;}
+    .sw{width:44px;height:26px;border-radius:999px;background:var(--line);position:relative;flex:none;transition:background .2s;}
+    .sw::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.25);}
+    .sw.on{background:var(--brand);} .sw.on::after{left:21px;}
+    .nf-top{display:flex;align-items:center;justify-content:space-between;margin:4px 2px 10px;}
+    .nf-top button{font-size:12.5px;color:var(--brand);font-weight:600;}
+    .nf-item{display:flex;gap:10px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px;margin-bottom:8px;cursor:pointer;}
+    .nf-item.unread{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand-soft);}
+    .nf-ic{width:36px;height:36px;border-radius:50%;background:var(--brand-soft);color:var(--brand-soft-ink);display:grid;place-items:center;flex:none;}
+    .nf-ic .ic{width:18px;height:18px;}
+    .nf-b{flex:1;min-width:0;} .nf-t{font-size:13.5px;line-height:1.5;word-break:break-word;} .nf-t b{font-weight:700;}
+    .nf-m{font-size:12px;color:var(--ink-3);margin-top:4px;display:flex;gap:8px;flex-wrap:wrap;}
     .support-scr{position:fixed;inset:0;max-width:560px;margin:0 auto;background:var(--bg);display:none;flex-direction:column;z-index:2500;}
     .support-scr.on{display:flex;}
     .sp-body{flex:1;overflow-y:auto;padding:14px 16px 32px;}
@@ -752,6 +781,7 @@
       </div>
       <div class="hd-right">
         <button class="icon-btn" onclick="toggleSearch()" aria-label="검색"><i data-ic="search"></i></button>
+        <button class="hd-chat-btn" onclick="openNotif()" aria-label="알림" title="비슷한 글 알림"><i data-ic="bell"></i><span class="chat-cnt" id="bell-cnt"></span></button>
         <button class="hd-chat-btn" onclick="openChatList()" aria-label="메시지">
           <i data-ic="message-circle"></i><span class="chat-cnt" id="chat-cnt"></span>
         </button>
@@ -823,6 +853,7 @@
 <nav class="fab-wrap"><div class="nav-in">
   <button class="nav-btn" id="nav-home" aria-pressed="true" onclick="goHome()"><i data-ic="home"></i>홈</button>
   <button class="nav-btn" id="nav-map" aria-pressed="false" onclick="setView('map')"><i data-ic="map"></i>지도</button>
+  <button class="nav-btn" id="nav-match" onclick="openMatch()"><i data-ic="search"></i>매칭<span class="nav-dot" id="nav-match-dot"></span></button>
   <button class="nav-btn fab" onclick="openReg()"><span class="plus"><i data-ic="plus"></i></span>등록</button>
   <button class="nav-btn" onclick="openChatList()"><i data-ic="message-circle"></i>메시지</button>
   <button class="nav-btn" onclick="openProfile(ST.me)"><i data-ic="user"></i>내 정보</button>
@@ -1051,6 +1082,24 @@
   <div class="ai-body" id="ai-body"></div>
 </div>
 
+<!-- 매칭 탭: 내 글로 찾기 · 글 올리지 않고 찾기 · 알림 설정 -->
+<div class="match-scr" id="match-scr">
+  <div class="chat-hd">
+    <button class="chat-back" onclick="closeMatch()">←</button>
+    <div style="flex:1"><div class="chat-nm">비슷한 글 찾기</div></div>
+    <button class="hd-chat-btn" onclick="openNotif()" aria-label="알림"><i data-ic="bell"></i><span class="chat-cnt" id="bell-cnt2"></span></button>
+  </div>
+  <div class="mt-body" id="mt-body"></div>
+</div>
+<!-- 알림: 내 글과 비슷한 새 글 -->
+<div class="notif-scr" id="notif-scr">
+  <div class="chat-hd">
+    <button class="chat-back" onclick="closeNotif()">←</button>
+    <div style="flex:1"><div class="chat-nm">알림</div></div>
+  </div>
+  <div class="mt-body" id="nf-body"></div>
+</div>
+
 <div class="support-scr" id="support-scr">
   <div class="chat-hd">
     <button class="chat-back" onclick="closeSupport()">←</button>
@@ -1117,7 +1166,7 @@
 
 <script>
 // 선 아이콘: Lucide (ISC 라이선스, lucide-static 0.460.0) — 이모지 대신 쓰는 통일된 아이콘
-var ICONS={"list":"<path d=\"M3 12h.01\"/> <path d=\"M3 18h.01\"/> <path d=\"M3 6h.01\"/> <path d=\"M8 12h13\"/> <path d=\"M8 18h13\"/> <path d=\"M8 6h13\"/>","camera":"<path d=\"M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z\"/> <circle cx=\"12\" cy=\"13\" r=\"3\"/>","image":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" ry=\"2\"/> <circle cx=\"9\" cy=\"9\" r=\"2\"/> <path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"/>","home":"<path d=\"m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/> <polyline points=\"9 22 9 12 15 12 15 22\"/>","plus":"<path d=\"M5 12h14\"/> <path d=\"M12 5v14\"/>","moon":"<path d=\"M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z\"/>","sun":"<circle cx=\"12\" cy=\"12\" r=\"4\"/> <path d=\"M12 2v2\"/> <path d=\"M12 20v2\"/> <path d=\"m4.93 4.93 1.41 1.41\"/> <path d=\"m17.66 17.66 1.41 1.41\"/> <path d=\"M2 12h2\"/> <path d=\"M20 12h2\"/> <path d=\"m6.34 17.66-1.41 1.41\"/> <path d=\"m19.07 4.93-1.41 1.41\"/>","building-2":"<path d=\"M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z\"/> <path d=\"M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2\"/> <path d=\"M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2\"/> <path d=\"M10 6h4\"/> <path d=\"M10 10h4\"/> <path d=\"M10 14h4\"/> <path d=\"M10 18h4\"/>","calendar":"<path d=\"M8 2v4\"/> <path d=\"M16 2v4\"/> <rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/> <path d=\"M3 10h18\"/>","check":"<path d=\"M20 6 9 17l-5-5\"/>","clipboard-list":"<rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\"/> <path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\"/> <path d=\"M12 11h4\"/> <path d=\"M12 16h4\"/> <path d=\"M8 11h.01\"/> <path d=\"M8 16h.01\"/>","compass":"<path d=\"m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z\"/> <circle cx=\"12\" cy=\"12\" r=\"10\"/>","credit-card":"<rect width=\"20\" height=\"14\" x=\"2\" y=\"5\" rx=\"2\"/> <line x1=\"2\" x2=\"22\" y1=\"10\" y2=\"10\"/>","crown":"<path d=\"M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z\"/> <path d=\"M5 21h14\"/>","dumbbell":"<path d=\"M14.4 14.4 9.6 9.6\"/> <path d=\"M18.657 21.485a2 2 0 1 1-2.829-2.828l-1.767 1.768a2 2 0 1 1-2.829-2.829l6.364-6.364a2 2 0 1 1 2.829 2.829l-1.768 1.767a2 2 0 1 1 2.828 2.829z\"/> <path d=\"m21.5 21.5-1.4-1.4\"/> <path d=\"M3.9 3.9 2.5 2.5\"/> <path d=\"M6.404 12.768a2 2 0 1 1-2.829-2.829l1.768-1.767a2 2 0 1 1-2.828-2.829l2.828-2.828a2 2 0 1 1 2.829 2.828l1.767-1.768a2 2 0 1 1 2.829 2.829z\"/>","eye":"<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\"/> <circle cx=\"12\" cy=\"12\" r=\"3\"/>","gift":"<rect x=\"3\" y=\"8\" width=\"18\" height=\"4\" rx=\"1\"/> <path d=\"M12 8v13\"/> <path d=\"M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7\"/> <path d=\"M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5\"/>","handshake":"<path d=\"m11 17 2 2a1 1 0 1 0 3-3\"/> <path d=\"m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4\"/> <path d=\"m21 3 1 11h-2\"/> <path d=\"M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3\"/> <path d=\"M3 4h8\"/>","heart-handshake":"<path d=\"M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z\"/> <path d=\"M12 5 9.04 7.96a2.17 2.17 0 0 0 0 3.08c.82.82 2.13.85 3 .07l2.07-1.9a2.82 2.82 0 0 1 3.79 0l2.96 2.66\"/> <path d=\"m18 15-2-2\"/> <path d=\"m15 18-2-2\"/>","heart":"<path d=\"M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z\"/>","image-plus":"<path d=\"M16 5h6\"/> <path d=\"M19 2v6\"/> <path d=\"M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5\"/> <path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"/> <circle cx=\"9\" cy=\"9\" r=\"2\"/>","inbox":"<polyline points=\"22 12 16 12 14 15 10 15 8 12 2 12\"/> <path d=\"M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z\"/>","locate-fixed":"<line x1=\"2\" x2=\"5\" y1=\"12\" y2=\"12\"/> <line x1=\"19\" x2=\"22\" y1=\"12\" y2=\"12\"/> <line x1=\"12\" x2=\"12\" y1=\"2\" y2=\"5\"/> <line x1=\"12\" x2=\"12\" y1=\"19\" y2=\"22\"/> <circle cx=\"12\" cy=\"12\" r=\"7\"/> <circle cx=\"12\" cy=\"12\" r=\"3\"/>","lock":"<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\"/> <path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/>","map-pin":"<path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\"/> <circle cx=\"12\" cy=\"10\" r=\"3\"/>","map":"<path d=\"M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z\"/> <path d=\"M15 5.764v15\"/> <path d=\"M9 3.236v15\"/>","menu":"<line x1=\"4\" x2=\"20\" y1=\"12\" y2=\"12\"/> <line x1=\"4\" x2=\"20\" y1=\"6\" y2=\"6\"/> <line x1=\"4\" x2=\"20\" y1=\"18\" y2=\"18\"/>","message-circle":"<path d=\"M7.9 20A9 9 0 1 0 4 16.1L2 22Z\"/>","package-open":"<path d=\"M12 22v-9\"/> <path d=\"M15.17 2.21a1.67 1.67 0 0 1 1.63 0L21 4.57a1.93 1.93 0 0 1 0 3.36L8.82 14.79a1.655 1.655 0 0 1-1.64 0L3 12.43a1.93 1.93 0 0 1 0-3.36z\"/> <path d=\"M20 13v3.87a2.06 2.06 0 0 1-1.11 1.83l-6 3.08a1.93 1.93 0 0 1-1.78 0l-6-3.08A2.06 2.06 0 0 1 4 16.87V13\"/> <path d=\"M21 12.43a1.93 1.93 0 0 0 0-3.36L8.83 2.2a1.64 1.64 0 0 0-1.63 0L3 4.57a1.93 1.93 0 0 0 0 3.36l12.18 6.86a1.636 1.636 0 0 0 1.63 0z\"/>","package":"<path d=\"M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z\"/> <path d=\"M12 22V12\"/> <path d=\"m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7\"/> <path d=\"m7.5 4.27 9 5.15\"/>","party-popper":"<path d=\"M5.8 11.3 2 22l10.7-3.79\"/> <path d=\"M4 3h.01\"/> <path d=\"M22 8h.01\"/> <path d=\"M15 2h.01\"/> <path d=\"M22 20h.01\"/> <path d=\"m22 2-2.24.75a2.9 2.9 0 0 0-1.96 3.12c.1.86-.57 1.63-1.45 1.63h-.38c-.86 0-1.6.6-1.76 1.44L14 10\"/> <path d=\"m22 13-.82-.33c-.86-.34-1.82.2-1.98 1.11c-.11.7-.72 1.22-1.43 1.22H17\"/> <path d=\"m11 2 .33.82c.34.86-.2 1.82-1.11 1.98C9.52 4.9 9 5.52 9 6.23V7\"/> <path d=\"M11 13c1.93 1.93 2.83 4.17 2 5-.83.83-3.07-.07-5-2-1.93-1.93-2.83-4.17-2-5 .83-.83 3.07.07 5 2Z\"/>","pencil":"<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"/> <path d=\"m15 5 4 4\"/>","school":"<path d=\"M14 22v-4a2 2 0 1 0-4 0v4\"/> <path d=\"m18 10 3.447 1.724a1 1 0 0 1 .553.894V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-7.382a1 1 0 0 1 .553-.894L6 10\"/> <path d=\"M18 5v17\"/> <path d=\"m4 6 7.106-3.553a2 2 0 0 1 1.788 0L20 6\"/> <path d=\"M6 5v17\"/> <circle cx=\"12\" cy=\"9\" r=\"2\"/>","search":"<circle cx=\"11\" cy=\"11\" r=\"8\"/> <path d=\"m21 21-4.3-4.3\"/>","send":"<path d=\"M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z\"/> <path d=\"m21.854 2.147-10.94 10.939\"/>","shield":"<path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\"/>","shirt":"<path d=\"M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z\"/>","smartphone":"<rect width=\"14\" height=\"20\" x=\"5\" y=\"2\" rx=\"2\" ry=\"2\"/> <path d=\"M12 18h.01\"/>","sprout":"<path d=\"M7 20h10\"/> <path d=\"M10 20c5.5-2.5.8-6.4 3-10\"/> <path d=\"M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z\"/> <path d=\"M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z\"/>","square-check":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/> <path d=\"m9 12 2 2 4-4\"/>","square-pen":"<path d=\"M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7\"/> <path d=\"M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z\"/>","square":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/>","star":"<path d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z\"/>","thermometer":"<path d=\"M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z\"/>","thumbs-down":"<path d=\"M17 14V2\"/> <path d=\"M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z\"/>","thumbs-up":"<path d=\"M7 10v12\"/> <path d=\"M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z\"/>","trash-2":"<path d=\"M3 6h18\"/> <path d=\"M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6\"/> <path d=\"M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2\"/> <line x1=\"10\" x2=\"10\" y1=\"11\" y2=\"17\"/> <line x1=\"14\" x2=\"14\" y1=\"11\" y2=\"17\"/>","user":"<path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\"/> <circle cx=\"12\" cy=\"7\" r=\"4\"/>","wallet":"<path d=\"M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1\"/> <path d=\"M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4\"/>"};
+var ICONS={"bell":"<path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/>","list":"<path d=\"M3 12h.01\"/> <path d=\"M3 18h.01\"/> <path d=\"M3 6h.01\"/> <path d=\"M8 12h13\"/> <path d=\"M8 18h13\"/> <path d=\"M8 6h13\"/>","camera":"<path d=\"M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z\"/> <circle cx=\"12\" cy=\"13\" r=\"3\"/>","image":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" ry=\"2\"/> <circle cx=\"9\" cy=\"9\" r=\"2\"/> <path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"/>","home":"<path d=\"m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/> <polyline points=\"9 22 9 12 15 12 15 22\"/>","plus":"<path d=\"M5 12h14\"/> <path d=\"M12 5v14\"/>","moon":"<path d=\"M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z\"/>","sun":"<circle cx=\"12\" cy=\"12\" r=\"4\"/> <path d=\"M12 2v2\"/> <path d=\"M12 20v2\"/> <path d=\"m4.93 4.93 1.41 1.41\"/> <path d=\"m17.66 17.66 1.41 1.41\"/> <path d=\"M2 12h2\"/> <path d=\"M20 12h2\"/> <path d=\"m6.34 17.66-1.41 1.41\"/> <path d=\"m19.07 4.93-1.41 1.41\"/>","building-2":"<path d=\"M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z\"/> <path d=\"M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2\"/> <path d=\"M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2\"/> <path d=\"M10 6h4\"/> <path d=\"M10 10h4\"/> <path d=\"M10 14h4\"/> <path d=\"M10 18h4\"/>","calendar":"<path d=\"M8 2v4\"/> <path d=\"M16 2v4\"/> <rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/> <path d=\"M3 10h18\"/>","check":"<path d=\"M20 6 9 17l-5-5\"/>","clipboard-list":"<rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\"/> <path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\"/> <path d=\"M12 11h4\"/> <path d=\"M12 16h4\"/> <path d=\"M8 11h.01\"/> <path d=\"M8 16h.01\"/>","compass":"<path d=\"m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z\"/> <circle cx=\"12\" cy=\"12\" r=\"10\"/>","credit-card":"<rect width=\"20\" height=\"14\" x=\"2\" y=\"5\" rx=\"2\"/> <line x1=\"2\" x2=\"22\" y1=\"10\" y2=\"10\"/>","crown":"<path d=\"M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z\"/> <path d=\"M5 21h14\"/>","dumbbell":"<path d=\"M14.4 14.4 9.6 9.6\"/> <path d=\"M18.657 21.485a2 2 0 1 1-2.829-2.828l-1.767 1.768a2 2 0 1 1-2.829-2.829l6.364-6.364a2 2 0 1 1 2.829 2.829l-1.768 1.767a2 2 0 1 1 2.828 2.829z\"/> <path d=\"m21.5 21.5-1.4-1.4\"/> <path d=\"M3.9 3.9 2.5 2.5\"/> <path d=\"M6.404 12.768a2 2 0 1 1-2.829-2.829l1.768-1.767a2 2 0 1 1-2.828-2.829l2.828-2.828a2 2 0 1 1 2.829 2.828l1.767-1.768a2 2 0 1 1 2.829 2.829z\"/>","eye":"<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\"/> <circle cx=\"12\" cy=\"12\" r=\"3\"/>","gift":"<rect x=\"3\" y=\"8\" width=\"18\" height=\"4\" rx=\"1\"/> <path d=\"M12 8v13\"/> <path d=\"M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7\"/> <path d=\"M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5\"/>","handshake":"<path d=\"m11 17 2 2a1 1 0 1 0 3-3\"/> <path d=\"m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4\"/> <path d=\"m21 3 1 11h-2\"/> <path d=\"M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3\"/> <path d=\"M3 4h8\"/>","heart-handshake":"<path d=\"M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z\"/> <path d=\"M12 5 9.04 7.96a2.17 2.17 0 0 0 0 3.08c.82.82 2.13.85 3 .07l2.07-1.9a2.82 2.82 0 0 1 3.79 0l2.96 2.66\"/> <path d=\"m18 15-2-2\"/> <path d=\"m15 18-2-2\"/>","heart":"<path d=\"M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z\"/>","image-plus":"<path d=\"M16 5h6\"/> <path d=\"M19 2v6\"/> <path d=\"M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5\"/> <path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"/> <circle cx=\"9\" cy=\"9\" r=\"2\"/>","inbox":"<polyline points=\"22 12 16 12 14 15 10 15 8 12 2 12\"/> <path d=\"M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z\"/>","locate-fixed":"<line x1=\"2\" x2=\"5\" y1=\"12\" y2=\"12\"/> <line x1=\"19\" x2=\"22\" y1=\"12\" y2=\"12\"/> <line x1=\"12\" x2=\"12\" y1=\"2\" y2=\"5\"/> <line x1=\"12\" x2=\"12\" y1=\"19\" y2=\"22\"/> <circle cx=\"12\" cy=\"12\" r=\"7\"/> <circle cx=\"12\" cy=\"12\" r=\"3\"/>","lock":"<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\"/> <path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/>","map-pin":"<path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\"/> <circle cx=\"12\" cy=\"10\" r=\"3\"/>","map":"<path d=\"M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z\"/> <path d=\"M15 5.764v15\"/> <path d=\"M9 3.236v15\"/>","menu":"<line x1=\"4\" x2=\"20\" y1=\"12\" y2=\"12\"/> <line x1=\"4\" x2=\"20\" y1=\"6\" y2=\"6\"/> <line x1=\"4\" x2=\"20\" y1=\"18\" y2=\"18\"/>","message-circle":"<path d=\"M7.9 20A9 9 0 1 0 4 16.1L2 22Z\"/>","package-open":"<path d=\"M12 22v-9\"/> <path d=\"M15.17 2.21a1.67 1.67 0 0 1 1.63 0L21 4.57a1.93 1.93 0 0 1 0 3.36L8.82 14.79a1.655 1.655 0 0 1-1.64 0L3 12.43a1.93 1.93 0 0 1 0-3.36z\"/> <path d=\"M20 13v3.87a2.06 2.06 0 0 1-1.11 1.83l-6 3.08a1.93 1.93 0 0 1-1.78 0l-6-3.08A2.06 2.06 0 0 1 4 16.87V13\"/> <path d=\"M21 12.43a1.93 1.93 0 0 0 0-3.36L8.83 2.2a1.64 1.64 0 0 0-1.63 0L3 4.57a1.93 1.93 0 0 0 0 3.36l12.18 6.86a1.636 1.636 0 0 0 1.63 0z\"/>","package":"<path d=\"M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z\"/> <path d=\"M12 22V12\"/> <path d=\"m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7\"/> <path d=\"m7.5 4.27 9 5.15\"/>","party-popper":"<path d=\"M5.8 11.3 2 22l10.7-3.79\"/> <path d=\"M4 3h.01\"/> <path d=\"M22 8h.01\"/> <path d=\"M15 2h.01\"/> <path d=\"M22 20h.01\"/> <path d=\"m22 2-2.24.75a2.9 2.9 0 0 0-1.96 3.12c.1.86-.57 1.63-1.45 1.63h-.38c-.86 0-1.6.6-1.76 1.44L14 10\"/> <path d=\"m22 13-.82-.33c-.86-.34-1.82.2-1.98 1.11c-.11.7-.72 1.22-1.43 1.22H17\"/> <path d=\"m11 2 .33.82c.34.86-.2 1.82-1.11 1.98C9.52 4.9 9 5.52 9 6.23V7\"/> <path d=\"M11 13c1.93 1.93 2.83 4.17 2 5-.83.83-3.07-.07-5-2-1.93-1.93-2.83-4.17-2-5 .83-.83 3.07.07 5 2Z\"/>","pencil":"<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"/> <path d=\"m15 5 4 4\"/>","school":"<path d=\"M14 22v-4a2 2 0 1 0-4 0v4\"/> <path d=\"m18 10 3.447 1.724a1 1 0 0 1 .553.894V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-7.382a1 1 0 0 1 .553-.894L6 10\"/> <path d=\"M18 5v17\"/> <path d=\"m4 6 7.106-3.553a2 2 0 0 1 1.788 0L20 6\"/> <path d=\"M6 5v17\"/> <circle cx=\"12\" cy=\"9\" r=\"2\"/>","search":"<circle cx=\"11\" cy=\"11\" r=\"8\"/> <path d=\"m21 21-4.3-4.3\"/>","send":"<path d=\"M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z\"/> <path d=\"m21.854 2.147-10.94 10.939\"/>","shield":"<path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\"/>","shirt":"<path d=\"M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z\"/>","smartphone":"<rect width=\"14\" height=\"20\" x=\"5\" y=\"2\" rx=\"2\" ry=\"2\"/> <path d=\"M12 18h.01\"/>","sprout":"<path d=\"M7 20h10\"/> <path d=\"M10 20c5.5-2.5.8-6.4 3-10\"/> <path d=\"M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z\"/> <path d=\"M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z\"/>","square-check":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/> <path d=\"m9 12 2 2 4-4\"/>","square-pen":"<path d=\"M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7\"/> <path d=\"M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z\"/>","square":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/>","star":"<path d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z\"/>","thermometer":"<path d=\"M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z\"/>","thumbs-down":"<path d=\"M17 14V2\"/> <path d=\"M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z\"/>","thumbs-up":"<path d=\"M7 10v12\"/> <path d=\"M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z\"/>","trash-2":"<path d=\"M3 6h18\"/> <path d=\"M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6\"/> <path d=\"M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2\"/> <line x1=\"10\" x2=\"10\" y1=\"11\" y2=\"17\"/> <line x1=\"14\" x2=\"14\" y1=\"11\" y2=\"17\"/>","user":"<path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\"/> <circle cx=\"12\" cy=\"7\" r=\"4\"/>","wallet":"<path d=\"M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1\"/> <path d=\"M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4\"/>"};
 function ic(name,cls){return '<svg class="ic'+(cls?' '+cls:'')+'" viewBox="0 0 24 24" aria-hidden="true">'+(ICONS[name]||'')+'</svg>';}
 document.querySelectorAll('i[data-ic]').forEach(function(el){el.outerHTML=ic(el.dataset.ic,el.className);});
 // ══════════════════════════════════════════════════════════
@@ -1618,10 +1667,10 @@ async function afterAuth(nickname){
 async function doLogout(){
   if(!DEMO){try{await API.logout();}catch(e){}}
   setToken(null);
-  stopChatPoll();stopRoomPoll();stopWatch();
-  ST.me=''; ST.posts=[]; ST.rooms={}; ST.roomList=[]; ST.univ='';
+  stopChatPoll();stopRoomPoll();stopWatch();stopPostPoll();
+  ST.me=''; ST.posts=[]; ST.rooms={}; ST.roomList=[]; ST.univ=''; ST.notif=null; syncBell();
   _viewedPosts.clear();
-  ['chat-scr','chatlist-scr','profile-scr','det-ov','menu-ov'].forEach(function(id){document.getElementById(id).classList.remove('on');});
+  ['chat-scr','chatlist-scr','profile-scr','det-ov','menu-ov','match-scr','notif-scr','ai-scr'].forEach(function(id){document.getElementById(id).classList.remove('on');});
   document.getElementById('app').style.display='none';
   document.getElementById('univ-scr').style.display='none';
   document.getElementById('auth-scr').style.display='flex';
@@ -1790,6 +1839,7 @@ async function initData(){
   loadInquiries();
   startRoomPoll();
   startWatch();
+  initNotif();
 }
 // ── 매너온도 ──
 // 처음 36.5°C, 받은 평가(reviews)로만 계산. 좋은 항목 +0.1, 아쉬운 항목 −0.3, 물건을 찾아줬고 아쉬운 점이 없으면 +0.5
@@ -2131,7 +2181,7 @@ async function openDet(id){
 }
 function closeDet(){
   document.getElementById('det-ov').classList.remove('on');
-  var busy=['profile-scr','ai-scr'].some(function(id){return document.getElementById(id).classList.contains('on');});
+  var busy=['profile-scr','ai-scr','match-scr','notif-scr'].some(function(id){return document.getElementById(id).classList.contains('on');});
   if(!busy) document.querySelector('.fab-wrap').style.display='';
 }
 function openMenu(){
@@ -2150,6 +2200,8 @@ function closeMenu(){
     ||document.getElementById('profile-scr').classList.contains('on')
     ||document.getElementById('support-scr').classList.contains('on')
     ||document.getElementById('ai-scr').classList.contains('on')
+    ||document.getElementById('match-scr').classList.contains('on')
+    ||document.getElementById('notif-scr').classList.contains('on')
     ||document.getElementById('det-ov').classList.contains('on')
     ||document.getElementById('reg-ov').classList.contains('on');
   if(!anyOpen) document.querySelector('.fab-wrap').style.display='';
@@ -3139,7 +3191,7 @@ function loadScript(src){
     document.title='찾았대 (데모)';
     var samples={authors:[],posts:[],reviews:[],scripted_replies:{},random_replies:[]};
     try{samples=await (await fetch('api/samples')).json();}catch(e){toast('샘플 데이터를 불러오지 못했어요');}
-    API=makeDemoApi(samples);addDemoSupport(API);
+    API=makeDemoApi(samples);addDemoSupport(API);addDemoMatchSim(API);
     afterAuth('데모사용자');
     return;
   }
@@ -3653,9 +3705,10 @@ function aimFetchImages(){
 }
 function closeAi(){
   document.getElementById('ai-scr').classList.remove('on');
-  var busy=['reg-ov','det-ov','profile-scr','chatlist-scr','chat-scr','support-scr'].some(function(id){
+  var busy=['reg-ov','det-ov','profile-scr','chatlist-scr','chat-scr','support-scr','match-scr','notif-scr'].some(function(id){
     return document.getElementById(id).classList.contains('on');});
   if(!busy)document.querySelector('.fab-wrap').style.display='';
+  if(document.getElementById('match-scr').classList.contains('on'))renderMatch();
 }
 // 등록 직후: 비슷한 글이 있으면 바로 보여 준다(없으면 조용히 넘어간다)
 function aimAfterPost(np){
@@ -3707,6 +3760,172 @@ function renderAi(){
   }
   h+='<div class="ai-foot">유사도는 적힌 정보가 얼마나 비슷한지 보여 주는 참고 값이에요. 같은 물건일 확률이 아니니 카드를 눌러 내용을 확인하고 채팅으로 특징을 직접 물어보세요.</div>';
   el.innerHTML=h;
+}
+
+// ── 매칭 탭 · 비슷한 글 알림 ──
+// 알림은 브라우저(localStorage, 계정별)에 저장한다. 새 글 감지: 45초마다 글 목록 새로고침 + 화면 복귀 시.
+// 앱을 닫아 둔 사이 올라온 글은 다시 열 때 마지막으로 본 글 번호 이후 글을 검사해 알린다. (서버 푸시는 없음)
+var _postPoll=null,_refreshing=false,_mtType='lost';
+function notifKey(){return 'cjd2_notif_'+(ST.me||'');}
+function loadNotif(){try{var j=JSON.parse(localStorage.getItem(notifKey())||'null');if(j&&Array.isArray(j.items))return j;}catch(e){}return {items:[],lastMax:null,alert:true};}
+function saveNotif(){try{if(ST.notif)localStorage.setItem(notifKey(),JSON.stringify(ST.notif));}catch(e){}}
+function unreadNotif(){return ST.notif?ST.notif.items.filter(function(x){return !x.read;}).length:0;}
+function syncBell(){
+  var n=unreadNotif(),t=n>9?'9+':String(n);
+  ['bell-cnt','bell-cnt2'].forEach(function(id){var el=document.getElementById(id);if(el){el.textContent=t;el.classList.toggle('on',n>0);}});
+  var d=document.getElementById('nav-match-dot');if(d)d.classList.toggle('on',n>0);
+}
+function initNotif(){
+  ST.notif=loadNotif();
+  var maxId=ST.posts.reduce(function(m,p){return Math.max(m,+p.id||0);},0);
+  if(ST.notif.lastMax==null){ST.notif.lastMax=maxId;saveNotif();}          // 처음 쓸 때는 기존 글로 알림을 쏟지 않는다
+  else checkNewMatches(ST.posts.filter(function(p){return +p.id>ST.notif.lastMax;}),true);
+  syncBell();startPostPoll();
+}
+// 새로 올라온 글(fresh) 중 내 진행 중 글과 비슷한 것을 찾아 알림을 만든다. quiet=앱을 열 때 몰아서 검사한 경우
+function checkNewMatches(fresh,quiet){
+  if(!ST.notif||!fresh.length)return 0;
+  var mine=ST.posts.filter(function(p){return p.author===ST.me&&p.status==='active';}),made=0,last=null;
+  fresh.forEach(function(p){
+    if(+p.id>ST.notif.lastMax)ST.notif.lastMax=+p.id;
+    if(p.author===ST.me||p.status!=='active')return;
+    mine.forEach(function(m){
+      if(m.type===p.type)return;
+      if(ST.notif.items.some(function(x){return x.mine===m.id&&x.target===p.id;}))return;
+      var r=aimScore(m,p);if(!r.ok)return;
+      last={id:Date.now()+'_'+p.id+'_'+m.id,mine:m.id,mineTitle:m.title,mineType:m.type,target:p.id,targetTitle:p.title,score:r.total,at:new Date().toISOString(),read:false};
+      ST.notif.items.unshift(last);made++;
+    });
+  });
+  if(ST.notif.items.length>50)ST.notif.items.length=50;
+  saveNotif();syncBell();
+  if(made&&ST.notif.alert!==false){
+    if(quiet)toast('없는 동안 내 글과 비슷한 글 '+made+'건이 올라왔어요. 종 모양 알림을 확인해 보세요');
+    else toast('‘'+last.mineTitle+'’과 비슷한 '+(last.mineType==='lost'?'습득물':'분실 글')+'이 올라왔어요');
+  }
+  if(document.getElementById('notif-scr').classList.contains('on'))renderNotif();
+  return made;
+}
+// 글 목록 새로고침: 새 글이 있으면 피드를 갱신하고 알림을 검사한다
+async function refreshPosts(){
+  if(_refreshing||!ST.me||!API||!API.posts)return;_refreshing=true;
+  try{
+    var list=await API.posts(),known={};ST.posts.forEach(function(p){known[p.id]=1;});
+    var fresh=list.filter(function(p){return !known[p.id];});
+    var changed=fresh.length>0||list.length!==ST.posts.length||list.some(function(p,i){var o=ST.posts[i];return !o||o.id!==p.id||o.status!==p.status;});
+    if(changed){ST.posts=list;fixSampleCoords();if(!document.getElementById('det-ov').classList.contains('on'))render();}
+    if(fresh.length)checkNewMatches(fresh,false);
+    if(changed&&document.getElementById('match-scr').classList.contains('on'))renderMatch();
+  }catch(e){}finally{_refreshing=false;}
+}
+function startPostPoll(){stopPostPoll();_postPoll=setInterval(function(){if(ST.me&&!document.hidden)refreshPosts();},45000);}
+function stopPostPoll(){if(_postPoll){clearInterval(_postPoll);_postPoll=null;}}
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&ST.me&&ST.notif)refreshPosts();});
+
+// 매칭 탭
+function openMatch(){
+  renderMatch();
+  document.getElementById('match-scr').classList.add('on');
+  document.getElementById('mt-body').scrollTop=0;
+  document.querySelector('.fab-wrap').style.display='none';
+}
+function closeMatch(){
+  document.getElementById('match-scr').classList.remove('on');
+  var busy=['chat-scr','chatlist-scr','profile-scr','support-scr','notif-scr'].some(function(id){return document.getElementById(id).classList.contains('on');});
+  if(!busy)document.querySelector('.fab-wrap').style.display='';
+}
+function mtVal(id){var el=document.getElementById(id);return el?el.value:'';}
+function setMtType(t){ST._mtTitle=mtVal('mt-title');ST._mtDesc=mtVal('mt-desc');ST._mtDate=mtVal('mt-date');_mtType=t;renderMatch();}
+function renderMatch(){
+  var el=document.getElementById('mt-body'),h='';
+  var mine=ST.posts.filter(function(p){return p.author===ST.me&&p.status==='active';}).sort(function(a,b){return b.id-a.id;});
+  var today=new Date().toISOString().split('T')[0];
+  h+='<div class="sp-intro">내 글과 비슷한 글을 종류·브랜드·색상·장소·날짜·설명, 그리고 사진(AI)으로 찾아요. 비슷한 새 글이 올라오면 종 모양 알림으로 알려 드려요.</div>';
+  h+='<div class="sp-h" style="margin-top:0">내 글로 찾기 <span class="n">진행 중 '+mine.length+'건</span></div>';
+  if(!mine.length)h+='<div class="ai-empty" style="padding:18px 10px 10px">'+ic('inbox')+'<div class="ai-empty-t">진행 중인 내 글이 없어요</div><div class="ai-empty-s">글을 등록하면 비슷한 글을 바로 찾아 주고, 나중에 올라오는 글도 알려 드려요.</div></div>';
+  mine.forEach(function(p){
+    var n=aimRankFull(p,ST.posts,ST.me).top.length;
+    h+='<div class="mt-row" onclick="openAiFromMatch('+p.id+')">'+aimThumb(p)
+      +'<div class="mt-row-b"><div class="badges"><span class="badge '+(p.type==='lost'?'b-lost':'b-found')+'">'+(p.type==='lost'?'분실물':'습득물')+'</span><span class="badge b-cat">'+esc(p.category)+'</span></div>'
+      +'<div class="mt-row-t">'+esc(p.title)+'</div><div class="mt-row-m">'+fd(p.date)+' · '+esc(p.location)+'</div></div>'
+      +'<span class="mt-cnt'+(n?'':' zero')+'">'+(n?'비슷한 글 '+n+'건':'아직 없음')+'</span></div>';
+  });
+  h+='<div class="sp-h">글을 올리지 않고 찾기</div>'
+    +'<div class="tabs mt-seg" role="tablist"><span class="tab'+(_mtType==='lost'?' on':'')+'" role="tab" onclick="setMtType(\'lost\')">잃어버린 물건</span><span class="tab'+(_mtType==='found'?' on':'')+'" role="tab" onclick="setMtType(\'found\')">주운 물건</span></div>'
+    +'<div class="fg"><div class="fl">물품명 <span class="req">*</span></div><input class="fi" id="mt-title" maxlength="40" placeholder="예: 검정 가죽 반지갑, 흰색 에어팟 프로" value="'+esc(ST._mtTitle||'')+'"></div>'
+    +'<div class="fg"><div class="fl">특징 <small style="font-weight:500;color:var(--ink-3)">선택</small></div><input class="fi" id="mt-desc" maxlength="100" placeholder="색·브랜드·스티커·흠집 등" value="'+esc(ST._mtDesc||'')+'"></div>'
+    +'<div class="fg"><div class="fl">'+(_mtType==='lost'?'잃어버린 날':'주운 날')+'</div><input class="fi" id="mt-date" type="date" value="'+esc(ST._mtDate||today)+'"></div>'
+    +'<button class="sp-submit" onclick="searchMatch()">'+ic('search')+' '+(_mtType==='lost'?'비슷한 습득물 찾기':'이 물건을 찾는 분실 글 찾기')+'</button>';
+  var on=!(ST.notif&&ST.notif.alert===false);
+  h+='<div class="sp-h">알림</div>'
+    +'<div class="mt-toggle" onclick="toggleNotifAlert()"><div>비슷한 글이 올라오면 알려 주기<small>내 진행 중 글과 비슷한 새 글이 보이면 종 모양 알림과 메시지로 알려 드려요. 앱이 열려 있을 때 확인하고, 다시 열면 그동안 올라온 글도 검사해요.</small></div>'
+    +'<span class="sw'+(on?' on':'')+'" id="mt-sw" role="switch" aria-checked="'+on+'"></span></div>';
+  el.innerHTML=h;
+}
+function openAiFromMatch(id){var p=ST.posts.find(function(x){return x.id===id;});if(p)openAi(p);}
+function searchMatch(){
+  var title=mtVal('mt-title').trim();
+  if(title.length<2){toast('물품명을 2자 이상 적어 주세요');return;}
+  ST._mtTitle=title;ST._mtDesc=mtVal('mt-desc').trim();ST._mtDate=mtVal('mt-date');
+  openAi({id:null,type:_mtType,title:title,category:'',desc:ST._mtDesc,date:ST._mtDate||null,coords:null,location:'',img:null});
+}
+function toggleNotifAlert(){
+  if(!ST.notif)ST.notif=loadNotif();
+  ST.notif.alert=ST.notif.alert===false;saveNotif();
+  var sw=document.getElementById('mt-sw');if(sw){sw.classList.toggle('on',ST.notif.alert);sw.setAttribute('aria-checked',String(ST.notif.alert));}
+  toast(ST.notif.alert?'비슷한 글이 올라오면 알려 드릴게요':'알림을 꺼 두었어요');
+}
+
+// 알림 화면
+function openNotif(){
+  renderNotif();
+  document.getElementById('notif-scr').classList.add('on');
+  document.getElementById('nf-body').scrollTop=0;
+  document.querySelector('.fab-wrap').style.display='none';
+}
+function closeNotif(){
+  document.getElementById('notif-scr').classList.remove('on');
+  var busy=['chat-scr','chatlist-scr','profile-scr','support-scr','match-scr'].some(function(id){return document.getElementById(id).classList.contains('on');});
+  if(!busy)document.querySelector('.fab-wrap').style.display='';
+}
+function renderNotif(){
+  var items=ST.notif?ST.notif.items:[],el=document.getElementById('nf-body'),h='';
+  h+='<div class="nf-top"><div class="sp-h" style="margin:0">비슷한 글 알림 <span class="n">안 읽음 '+unreadNotif()+'</span></div>'+(items.length?'<button onclick="readAllNotif()">모두 읽음</button>':'')+'</div>';
+  if(!items.length){
+    h+='<div class="ai-empty">'+ic('bell')+'<div class="ai-empty-t">아직 알림이 없어요</div><div class="ai-empty-s">내 진행 중 글과 비슷한 글이 새로 올라오면 여기에 쌓여요.<br>글이 없다면 먼저 분실물이나 습득물을 등록해 주세요.</div></div>';
+  }else items.forEach(function(x){
+    var gone=!ST.posts.some(function(p){return p.id===x.target;});
+    h+='<div class="nf-item'+(x.read?'':' unread')+'" onclick="openNotifItem(\''+esc(x.id)+'\')"><div class="nf-ic">'+ic('search')+'</div><div class="nf-b">'
+      +'<div class="nf-t">내 '+(x.mineType==='lost'?'분실물':'습득물')+' <b>'+esc(x.mineTitle)+'</b>과 비슷한 '+(x.mineType==='lost'?'습득물':'분실 글')+'이 올라왔어요: <b>'+esc(x.targetTitle)+'</b></div>'
+      +'<div class="nf-m"><span>유사도 '+x.score+'</span><span>'+fdt(x.at)+'</span>'+(gone?'<span>지금은 볼 수 없는 글</span>':'')+'</div></div></div>';
+  });
+  el.innerHTML=h;
+}
+function openNotifItem(id){
+  var x=(ST.notif?ST.notif.items:[]).find(function(n){return n.id===id;});if(!x)return;
+  x.read=true;saveNotif();syncBell();renderNotif();
+  if(ST.posts.some(function(p){return p.id===x.target;}))openDet(x.target);
+  else toast('이 글은 삭제되었거나 더 볼 수 없어요');
+}
+function readAllNotif(){if(!ST.notif)return;ST.notif.items.forEach(function(x){x.read=true;});saveNotif();syncBell();renderNotif();}
+// 데모 전용: 글을 등록하면 20초 뒤 '다른 사람'이 비슷한 반대 유형 글을 올린 것처럼 꾸며 알림 흐름을 보여 준다
+function addDemoMatchSim(api){
+  var orig=api.createPost,origPosts=api.posts,fakeIds={};
+  api.posts=async function(){var l=await origPosts();l.forEach(function(p){if(fakeIds[p.id])p.author='데모_다른학생';});return l;};
+  api.createPost=async function(b){
+    var np=await orig(b);
+    setTimeout(async function(){
+      try{
+        var flip=b.type==='lost'?'found':'lost';
+        var title=String(b.title||'').replace(/(분실|잃어버렸어요|잃어버림|습득|주웠어요|주웠습니다|찾아요)/g,'').trim()+(flip==='found'?' 주웠어요':' 잃어버렸어요');
+        var desc=(b.desc||'').replace(/^(분실|습득)$/,'')||(flip==='found'?'비슷한 물건을 발견해 보관 중이에요':'비슷한 물건을 찾고 있어요');
+        var fake=await orig({type:flip,title:title,category:b.category,location:b.location||'학생회관 1층',date:b.date,desc:desc,coords:b.coords||CAMPUS_PIN,img:b.img||null});
+        fakeIds[fake.id]=1;
+        refreshPosts();
+      }catch(e){}
+    },20000);
+    return np;
+  };
 }
 
 // ── 고객센터 ──
