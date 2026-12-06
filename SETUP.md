@@ -16,6 +16,12 @@
 - 필요한 것: 서버 환경변수 `SUPABASE_URL`·`SUPABASE_SERVICE_KEY`(`~/work/.secrets/supabase_env` 를 실행 전에 source), VAPID 키 `~/work/.secrets/vapid.json`(저장소에 올리지 않음), `pip install pywebpush`. 구독 정보는 `data/push.db`.
 - 아이폰은 Safari에서 '홈 화면에 추가' 후 그 아이콘으로 열어야 푸시를 켤 수 있다(iOS 16.4+).
 
+### 지도·거리뷰 키
+- 둘 다 브라우저에서 바로 불러오는 공개용 키라 `index.html` 에 있고, 등록한 주소에서만 동작합니다. 다른 주소에서 띄우면 지도·거리뷰만 빠지고 나머지는 동작합니다.
+- **카카오 지도** (`KAKAO_KEYS`): developers.kakao.com › 내 애플리케이션 › 플랫폼 › Web 사이트 도메인에 서비스 주소를 등록하고 JavaScript 키를 넣습니다.
+- **네이버 거리뷰** (`NAVER_KEYS`): console.ncloud.com › Maps › Application 에서 Dynamic Map 을 고르고, Web 서비스 URL 에 경로까지(`https://ahnbi4.suwon.ac.kr:5400/262ac22016103/`) 등록한 뒤 **Client ID** 를 넣습니다. Client Secret 은 쓰지 않으며 저장소에 넣지 않습니다. 이용량 › 한도 설정에서 '한도 초과 사용 허용 안 함'으로 두면 무료 이용량(대표 계정 월 600만 회) 안에서만 씁니다.
+- 네이버 거리뷰가 없거나 인증이 실패하면 카카오 로드뷰로 대신 띄웁니다. 보안 정책(CSP)에 두 지도 주소가 들어 있습니다(`server.py`).
+
 ### 비밀번호 찾기
 - 로그인 화면 › 비밀번호 찾기 → 학교 이메일 → 인증 코드 → 새 비밀번호. 자체 서버 모드는 `/api/auth/forgot`·`/api/auth/reset`(가입 인증과 같은 메일 발송·한도, 재설정 시 기존 로그인 전부 해제).
 - **Supabase 모드**는 `resetPasswordForEmail` 로 'Reset Password' 메일을 보냅니다. 두 방식 중 하나가 되도록 대시보드 설정이 필요합니다.

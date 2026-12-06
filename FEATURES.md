@@ -1,448 +1,310 @@
 # 기능 상세 및 코드 설명
 
+찾았대의 화면, 데이터, 기능별 동작을 코드 기준으로 설명합니다. 서버 실행과 운영 설정은 [SETUP.md](./SETUP.md)를 보세요.
+
 ## 목차
 
 1. [전체 구조](#1-전체-구조)
 2. [화면 구성](#2-화면-구성)
 3. [데이터 모델](#3-데이터-모델)
-4. [인증 시스템](#4-인증-시스템)
-5. [대학 선택](#5-대학-선택)
-6. [게시물 피드 & 필터](#6-게시물-피드--필터)
-7. [게시물 등록 / 수정 / 삭제](#7-게시물-등록--수정--삭제)
-8. [지도 기능](#8-지도-기능)
-9. [좋아요 & 조회수](#9-좋아요--조회수)
-10. [1:1 채팅](#10-11-채팅)
-11. [유저 프로필](#11-유저-프로필)
-12. [상태 변경](#12-상태-변경)
-13. [매너온도](#13-매너온도)
+4. [가입·로그인](#4-가입로그인)
+5. [게시물](#5-게시물)
+6. [사진 AI 자동완성](#6-사진-ai-자동완성)
+7. [지도와 거리뷰](#7-지도와-거리뷰)
+8. [비슷한 글 찾기(AI 매칭)](#8-비슷한-글-찾기ai-매칭)
+9. [알림과 웹 푸시](#9-알림과-웹-푸시)
+10. [1:1 채팅과 거래 완료](#10-11-채팅과-거래-완료)
+11. [매너온도](#11-매너온도)
+12. [프로필·설정](#12-프로필설정)
+13. [고객센터·신고·동의](#13-고객센터신고동의)
+14. [데모 모드](#14-데모-모드)
 
 ---
 
 ## 1. 전체 구조
 
 ```
-server.py          FastAPI 서버: index.html · 사진 분석(CLIP) · backend 라우터
-backend.py         DB API: 회원가입(학교 이메일 인증) · 게시판 · 1:1 채팅 · 매너 평가 · 사진 저장
-samples.json       샘플 게시물·리뷰·자동 답장 (서버가 처음 한 번 DB에 넣음, 데모 모드도 사용)
-data/              SQLite DB(findapp.db)와 올린 사진(uploads/) — 깃에 올리지 않음
-supabase/          Supabase 로 운영할 때: schema.sql(테이블·보안 규칙·함수) · seed.sql(샘플)
-index.html
-├── <head>
-│   └── Leaflet CSS/JS (지도)
-├── <body>  — 모든 화면을 하나의 HTML에 포함
-│   ├── #auth-scr       로그인 / 회원가입
-│   ├── #univ-scr       대학 선택
-│   ├── #app            메인 피드
-│   ├── #reg-ov         게시물 등록/수정 모달
-│   ├── #det-ov         게시물 상세 모달
-│   ├── #chat-scr       채팅방
-│   ├── #chatlist-scr   채팅 목록
-│   ├── #profile-scr    유저 프로필
-│   ├── #menu-ov        사이드 메뉴
-│   └── #spick-ov       상태 변경 바텀시트
-└── <script>  — 모든 로직 (약 900줄)
+index.html        앱 전체: 화면(HTML) + 스타일(CSS) + 로직(JS) 한 파일, 빌드 도구 없음
+server.py         FastAPI: index.html·정적 파일, 사진 분석(/api/analyze), 사진 비교(/api/match/images), 보안 미들웨어
+push.py           웹 푸시: 구독 저장(data/push.db), Supabase 새 데이터 감지(20초), VAPID 발송
+push_match.js     푸시용 매칭 판정. index.html의 AI-MATCH 블록을 그대로 읽어 Node로 실행
+sw.js             서비스 워커: 푸시 표시, 알림을 누르면 해당 화면으로
+backend.py        자체 서버 모드 API(SQLite): 가입·인증·게시물·채팅·평가·고객센터
+supabase/         운영 모드 DB: schema.sql(테이블·RLS·RPC), read_receipts.sql, chat_photos.sql, support.sql, seed.sql
+samples.json      데모 모드·자체 서버 첫 실행용 샘플 글·평가·자동 답장
+tests/            aimatch_eval.js: 매칭 정확도 평가
 ```
 
-**설계**: 화면은 빌드 도구 없이 `index.html` 하나에 있고, 데이터는 같은 서버(`server.py` + `backend.py`)의
-`api/…` 주소로 주고받습니다. 앱 안에서는 모든 서버 호출이 `API` 객체 하나를 거칩니다
-(`serverApi` = 우리 서버, `makeSupabaseApi()` = Supabase, `makeDemoApi()` = 데모 모드용 메모리 버전 — 응답 모양은 모두 같음).
-`index.html` 의 `SUPABASE_URL`·`SUPABASE_ANON` 을 넣으면 Supabase, 비워 두면 우리 서버를 씁니다.
-Supabase 버전은 테이블을 직접 읽고 쓰지 않고 `supabase/schema.sql` 의 함수(rpc)만 부르며, 같은 규칙을 DB 함수가 지킵니다.
+**API 추상화.** 앱 안의 모든 서버 호출은 `API` 객체 하나를 거칩니다. 응답 모양은 세 구현이 모두 같습니다.
+
+| 구현 | 언제 | 데이터 |
+|---|---|---|
+| `makeSupabaseApi()` | `SUPABASE_URL`이 있을 때 (운영) | Supabase RPC 함수만 호출, 테이블을 직접 쓰지 않음 |
+| `serverApi` | `SUPABASE_URL`이 비었을 때 | 같은 서버의 `api/…` (`backend.py`, SQLite) |
+| `makeDemoApi()` | 주소에 `?demo=1` | 브라우저 메모리. 새로고침하면 초기화 |
+
+사진 분석·사진 비교·웹 푸시는 어느 모드든 `server.py`가 맡습니다.
 
 ---
 
 ## 2. 화면 구성
 
-화면은 `z-index` 스택으로 관리되며, `display:none` / `display:flex` 또는 `.on` 클래스 토글로 전환합니다.
+모든 화면이 `index.html` 하나에 들어 있고, `.on` 클래스나 `display`로 전환합니다. 전체 화면에는 맨 위에 수원대 로고와 '찾았대' 줄이 있고, 누르면 홈으로 돌아갑니다(`goHomeAll()`).
 
-| 화면 | z-index | 전환 방식 |
+| 화면 | id | 내용 |
 |---|---|---|
-| `#auth-scr` (인증) | 10002 | `style.display` |
-| `#univ-scr` (대학 선택) | 10001 | `style.display` |
-| `#menu-ov` (사이드 메뉴) | 4000 | `.on` 클래스 |
-| `#rev-ov` (매너 평가) | 3100 | `.on` 클래스 |
-| `#spick-ov` (상태 픽커) | 3000 | `.on` 클래스 |
-| `#helper-ov` (해결 도우미 선택) | 3000 | `.on` 클래스 |
-| `#profile-scr` (프로필) | 2500 | `.on` 클래스 |
-| `#chat-scr` (채팅방) | 2000 | `.on` 클래스 |
-| `#det-ov` (상세) | 1600 | `.on` 클래스 |
-| `#chatlist-scr` (채팅 목록) | 1500 | `.on` 클래스 |
-| `#app` (메인 피드) | — | `style.display` |
+| 인증 | `#auth-scr` | 로그인 / 회원가입 / 인증 코드 / 비밀번호 찾기 탭 |
+| 메인 | `#app` | 상단 통계 칩, 전체·분실물·습득물·매칭 탭, 목록/지도 보기, 하단 탭 바 |
+| 글 등록·수정 | `#reg-ov` | 사진, 자동완성, 지도 핀, 거리뷰, 알림 받기 체크 |
+| 게시물 | `#det-ov` | 전체 페이지. `history.pushState`로 휴대폰 뒤로 가기에 닫힘 |
+| 비슷한 글 찾기 | `#ai-scr` | 매칭 결과와 근거, 제외한 글 |
+| 채팅방 / 목록 | `#chat-scr` / `#chatlist-scr` | 거래 바(`#trade-bar`), 사진 전송, 읽음 표시 |
+| 알림 / 알림 설정 | `#notif-scr` / `#notifset-scr` | 알림 센터, 푸시 켜기와 종류별 ON/OFF |
+| 프로필 | `#profile-scr` | 게시물 → 받은 매너 평가 → 티어 |
+| 설정(내 정보) | `#set-scr` | 계정·앱 설정·이용 안내 |
+| 약관·처리방침 | `#policy-scr` | 이용약관, 개인정보 처리방침, 동의 내역 |
+| 신고 / 고객센터 | `#report-scr` / `#support-scr` | 신고 접수, 문의와 답변 |
+| 작은 창 | `#cf-ov`, `#pw-ov`, `#spick-ov`, `#helper-ov`, `#rev-ov`, `#th-ov` | 앱 확인창, 비밀번호 변경, 상태 선택, 거래 상대 선택, 매너 평가, 감사 카드 |
 
-**FAB(플로팅 버튼)** 은 모달이 열릴 때 `display:none`으로 숨기고, 닫힐 때 복원합니다.
-단, 채팅·프로필 등 복수의 화면이 중첩될 수 있으므로 `closeXxx()` 함수마다 다른 화면이 열려있는지 체크 후 복원합니다.
-
-```javascript
-function closeDet(){
-  document.getElementById('det-ov').classList.remove('on');
-  var profOpen = document.getElementById('profile-scr').classList.contains('on');
-  if (!profOpen) document.querySelector('.fab-wrap').style.display = '';
-}
-```
+브라우저 기본 `confirm()` 대신 앱 확인창(`appConfirm()`)을 씁니다. 휴대폰에서 모양이 깨지지 않고 앱 디자인과 맞습니다.
 
 ---
 
 ## 3. 데이터 모델
 
-SQLite (`data/findapp.db`). 테이블 정의는 `backend.py` 의 `SCHEMA`.
-누가 무엇을 바꿀 수 있는지는 서버가 로그인 토큰으로 확인합니다 (앱이 보낸 닉네임을 믿지 않음).
+### 운영(Supabase)
 
-| 테이블 | 내용 | 규칙 |
-|---|---|---|
-| `users` | 학번(로그인 아이디) · 학교 이메일 · 닉네임 · 비밀번호 해시(scrypt) | 학번·이메일·닉네임은 각각 하나뿐. 샘플 글쓴이는 `is_sample=1` (로그인 불가) |
-| `pending_signups` | 인증 코드를 기다리는 가입 신청 (코드는 해시로 저장) | 10분 유효, 5번 틀리면 다시 받기, 재전송은 60초에 한 번 |
-| `sessions` | 로그인 토큰(해시) | 30일 유효, 로그아웃하면 삭제 |
-| `posts` | 게시물 (`author_id`, `resolved_with` 는 사용자 id) | 수정·삭제·상태 변경은 글쓴이만 |
-| `post_likes` | (게시물, 사용자) 좋아요 | 한 사람당 한 번 |
-| `post_views` | (게시물, 사용자) 조회 기록 | 조회수는 한 사람당 한 번만 오름 |
-| `chat_rooms` | 게시물 · 글쓴이 · 문의한 사람 · 각자 마지막으로 읽은 메시지 · 나가기 여부 | (게시물, 문의한 사람)마다 방 하나 |
-| `chat_messages` | 방 · 보낸 사람 · 내용 · 시각 | 그 방의 두 사람만 읽고 씀 |
-| `reviews` | 매너 평가 (보낸·받은 사람 id, 항목, 후기, `returned`) | 해결된 거래의 두 사람만, 서로 한 번씩 |
+| 테이블 | 내용 |
+|---|---|
+| `profiles` | 닉네임·학번. 학교 이메일 인증을 마치면 트리거(`create_profile_on_confirm`)가 만듦 |
+| `posts` | 게시물: 종류·제목·카테고리·위치·날짜·설명·사진·좌표·상태·거래 상대(`resolved_with`)·조회수 |
+| `post_likes` / `post_views` | 관심(하트)·조회 기록. 한 사람당 한 번 |
+| `chat_rooms` / `chat_messages` | 글마다 글쓴이↔문의자 방, 메시지·사진, 각자 읽은 위치 |
+| `reviews` | 매너 평가. 거래한 두 사람만, 서로 한 번씩 |
+| `inquiries` | 고객센터 문의·신고(`kind`: bug, inconvenience, suggestion, report, other)와 팀 답변 |
+| `sample_replies` | 샘플 글쓴이 자동 답장 |
 
-앱이 받는 게시물 모양은 예전과 같습니다: `author`, `resolved_with` 는 닉네임, `likes` 는 닉네임 배열.
+모든 테이블에 RLS가 켜져 있고, 쓰기는 `create_post`, `send_message`, `set_post_status`, `create_review`, `create_inquiry` 같은 함수(RPC)로만 합니다. 함수가 로그인한 사람(`_me()`)과 권한(`_own_post()`, `_in_room()`)을 확인합니다. 사진은 Storage에 본인 폴더만 올릴 수 있습니다. 가입 동의 기록은 Auth 사용자 메타데이터(`consent`)에 남습니다.
 
-### 전역 상태 객체 `ST`
+### 자체 서버(SQLite, `backend.py`)
 
-```javascript
-var ST = {
-  posts: [],      // 서버에서 받은 게시물
-  me: '',         // 로그인한 유저 닉네임
-  rooms: {},      // 열어 본 채팅방 { id, post_id, other, msgs: [...], after }
-  roomList: [],   // 내 채팅방 목록 (채팅 목록 · 안 읽은 수 배지)
-  reviews: [],    // 매너 평가
-  // 필터·화면 상태: tab, sf, cf, q, regType, photoUrl, editId, mapCoords ...
-};
-```
+같은 구조를 `users`, `pending_signups`, `sessions`, `posts`, `post_likes`, `post_views`, `chat_rooms`, `chat_messages`, `reviews`, `inquiries` 표로 가집니다. 비밀번호와 인증 코드·로그인 토큰은 해시로 저장합니다.
 
-### localStorage 사용처
+### 브라우저 저장소(localStorage)
 
 | 키 | 내용 |
 |---|---|
-| `findapp_token` | 로그인 토큰 (매 요청에 `Authorization: Bearer …` 로 보냄) |
-| `cjd2_lastUniv` | 마지막 선택 대학 |
+| `findapp_token` / `cjd2_session` | 로그인 토큰(자체 서버) / 세션 |
+| `cjd2_theme` | 다크 모드: 시스템·라이트·다크 |
+| `cjd2_view` | 목록/지도 보기 |
+| `cjd2_notif_<닉네임>` | 알림 목록, 종류별 ON/OFF(`prefs`), 글별 매칭 알림 끄기(`mute`), 확인한 채팅·관심·평가 |
 
-쿠키 대신 토큰을 쓰는 이유: 공개 주소(`ahnbi4.suwon.ac.kr:5400`)를 다른 학생 앱들과 같이 쓰므로 쿠키가 섞일 수 있습니다.
+공개 주소(`ahnbi4.suwon.ac.kr:5400`)를 다른 학생 앱과 같이 쓰므로 쿠키 대신 토큰을 씁니다.
 
 ---
 
-## 4. 인증 시스템
+## 4. 가입·로그인
 
-학번 로그인 + 학교 이메일(@suwon.ac.kr) 인증 코드. 메일 서버 설정은 `SETUP.md` 참고.
-
-| 단계 | 화면 | API |
+| 단계 | 운영(Supabase) | 자체 서버 |
 |---|---|---|
-| 회원가입 신청 | `#auth-signup` 학번·학교 이메일·닉네임·비밀번호 | `POST api/auth/signup` → 6자리 코드를 메일로 보냄 |
-| 이메일 인증 | `#auth-verify` 코드 입력 | `POST api/auth/verify` → 계정 생성 + 토큰 |
-| 코드 다시 받기 | `#auth-verify` | `POST api/auth/resend` (60초에 한 번) |
-| 로그인 | `#auth-login` 학번 + 비밀번호 | `POST api/auth/login` → 토큰 |
-| 자동 로그인 | 시작할 때 | 저장된 토큰으로 `GET api/auth/me` |
-| 로그아웃 | 메뉴 | `POST api/auth/logout` |
+| 가입 신청 | `sb.auth.signUp` + `signup_check`(학교 이메일·학번·닉네임 중복 확인) | `POST api/auth/signup` |
+| 인증 코드 | 메일의 6자리 코드 → `verifyOtp` | `POST api/auth/verify`, 다시 받기 `resend`(60초에 한 번) |
+| 로그인 | 학번이면 `login_email`로 이메일을 찾아 로그인, 이메일이면 바로 로그인 | `POST api/auth/login` (`student_id` 또는 `email`) |
+| 비밀번호 찾기 | 학교 이메일로 코드 → 새 비밀번호 | `POST api/auth/forgot` → `reset` |
+| 비밀번호 변경 | 현재 비밀번호로 다시 로그인해 확인한 뒤 변경 | `POST api/auth/password` (현재 비밀번호 확인, 지금 세션만 남기고 다른 기기 로그아웃) |
 
-- 인증을 마치기 전에는 계정이 없어서 학번·닉네임을 차지하지 않습니다.
-- 학교 이메일이 아니면 서버가 거절해서 메일도 나가지 않습니다.
-- 토큰이 만료·무효가 되면(서버가 401) 자동으로 로그인 화면으로 돌아갑니다.
-- 데모 모드(`?demo=1`)는 로그인 없이 `데모사용자`로 바로 입장합니다.
-
----
-
-## 5. 대학 선택
-
-60개 대학을 `UNIVS` 객체에 하드코딩하여 서울권/경기인천권으로 분류합니다.
-
-```javascript
-var UNIVS = {
-  seoul: [
-    { name: '서울대학교', loc: '서울 관악구' },
-    // ... 30개
-  ],
-  gyeonggi: [
-    { name: '아주대학교', loc: '경기 수원시' },
-    // ... 30개
-  ]
-};
-```
-
-검색 시 두 지역을 합쳐 필터링합니다:
-
-```javascript
-function renderUnivList() {
-  var list;
-  if (univQ.trim()) {
-    var q = univQ.toLowerCase();
-    list = UNIVS.seoul.concat(UNIVS.gyeonggi).filter(function(u) {
-      return u.name.toLowerCase().indexOf(q) >= 0
-          || u.loc.toLowerCase().indexOf(q) >= 0;
-    });
-  } else {
-    list = UNIVS[curRegion];
-  }
-  // ...
-}
-```
-
-대학 선택 시 `selectUniv(name)` → `initData()` → 서버(`GET api/posts`)에서 게시물 · 평가 · 내 채팅방 목록을 불러옵니다.
-대학별로 게시물이 완전히 분리됩니다 (`posts.univ = '서울대학교'` 식으로 필터).
+- 로그인 칸에는 학번이나 학교 이메일을 넣습니다. `@suwon.ac.kr`은 생략해도 됩니다.
+- 학교 이메일이 아니면 메일을 보내지 않습니다. 인증을 마치기 전에는 계정이 생기지 않아 학번·닉네임을 차지하지 않습니다.
+- 가입할 때 [필수] 이용약관, 개인정보 수집·이용, 게시물 사진·채팅 저장에 동의해야 합니다. 동의 항목·버전·시각을 기록합니다.
+- 회원가입 화면에 수원대 메일(mail.suwon.ac.kr) 바로가기가 있습니다.
 
 ---
 
-## 6. 게시물 피드 & 필터
+## 5. 게시물
 
-### 필터 파이프라인 `getFeed()`
-
-```javascript
-function getFeed() {
-  var ps = ST.posts.slice().sort(function(a, b) { return b.id - a.id; });
-  // 1) 탭 필터
-  if (ST.tab === 'lost')    ps = ps.filter(p => p.type === 'lost');
-  if (ST.tab === 'found')   ps = ps.filter(p => p.type === 'found');
-  // 2) 상태 필터
-  if (ST.sf === 'active')   ps = ps.filter(p => p.status === 'active');
-  if (ST.sf === 'resolved') ps = ps.filter(p => p.status === 'resolved');
-  // 3) 카테고리 필터
-  if (ST.cf) ps = ps.filter(p => p.category === ST.cf);
-  // 4) 텍스트 검색 (제목 + 위치 + 설명)
-  if (ST.q) {
-    var q = ST.q.toLowerCase();
-    ps = ps.filter(p =>
-      (p.title + p.location + (p.desc || '')).toLowerCase().indexOf(q) >= 0
-    );
-  }
-  return ps;
-}
-```
-
-서버에서 가져온 데이터를 클라이언트에서 필터링합니다.
-데이터가 이미 `ST.posts`에 메모리 캐싱되어 있어 매번 DB 요청을 하지 않습니다.
-
-### 상단 통계 칩 (`setStat`)
-
-전체 / 찾는 중 / 보관 중 / 해결됨 칩을 클릭하면 탭·상태 필터를 한 번에 설정합니다:
-
-```javascript
-function setStat(k) {
-  var tabMap = { all:'all', lost:'lost', found:'found', done:'all' };
-  var sfMap  = { all:'all', lost:'active', found:'active', done:'resolved' };
-  ST.tab = tabMap[k];
-  ST.sf  = sfMap[k];
-  render();
-}
-```
+- **피드 필터** `getFeed()`: 탭(전체·분실물·습득물), 진행 상태, 카테고리, 검색어(제목·위치·설명)를 브라우저에서 거릅니다. 새 글은 30초마다 다시 받습니다(`startPostPoll`).
+- **카테고리**: 전자기기, 가방/지갑, 의류, 문구류, 스포츠용품, 카드/신분증, 기타.
+- **등록·수정·삭제**: `API.createPost` / `updatePost` / `deletePost`. 수정·삭제·상태 변경은 글쓴이만 됩니다. 글을 지우면 채팅방과 사진도 함께 지워집니다.
+- **습득물은 지도 핀이 필수**, 분실물은 선택입니다.
+- **사진**: 앱이 긴 변 1280px로 줄여 보내고, 서버가 다시 인코딩해 위치 정보(EXIF)를 지웁니다.
+- **게시물 페이지**: 카드를 누르면 팝업이 아니라 한 화면으로 열립니다(`openDet`). 휴대폰 뒤로 가기나 ← 버튼으로 닫힙니다(`closeDet`).
+- **상세 설명 칸**은 글이 길어지면 아래로 늘어납니다. 긴 주소는 줄바꿈합니다.
 
 ---
 
-## 7. 게시물 등록 / 수정 / 삭제
+## 6. 사진 AI 자동완성
 
-### 등록 · 수정 · 삭제
+`POST /api/analyze` (`server.py`)
 
-```javascript
-var body = { type, title, category, location, date, desc, coords, img: ST.photoUrl || null };
-replacePost(await API.updatePost(ST.editId, body));   // 수정
-ST.posts.unshift(await API.createPost(body));          // 등록
-await API.deletePost(id);                              // 삭제
-```
+1. CLIP으로 카테고리를 고릅니다.
+2. Cloudflare Workers AI 비전 모델이 물품명과 특징 문장을 씁니다.
+3. 외부 AI가 실패하면 CLIP 결과 + 문장 틀로 대신 채웁니다.
 
-서버가 저장한 게시물을 그대로 돌려주므로 `ST.posts` 를 그 값으로 바꿉니다 (`replacePost`).
-수정·삭제는 글쓴이만 가능합니다 (서버가 403).
-게시물을 지우면 그 글의 채팅방과 올린 사진 파일도 함께 지워집니다.
-
-### 사진 업로드
-
-앱은 사진을 줄여(`shrinkPhoto`, 긴 변 1280) `data:image/jpeg;base64,…` 로 보냅니다.
-서버는 이를 JPEG 파일로 다시 저장해(긴 변 최대 1600, 위치 정보 등 EXIF 제거) `data/uploads/` 에 두고,
-게시물에는 `uploads/<파일명>.jpg` 경로만 저장합니다. 사진은 `GET uploads/<파일명>` 으로 받습니다.
-외부 주소의 사진은 받지 않습니다.
+호출은 IP별 횟수 제한과 하루 상한(`CF_DAILY_CAP`)이 있습니다. 사용자는 채워진 글을 확인하고 고치기만 합니다.
 
 ---
 
-## 8. 지도 기능
+## 7. 지도와 거리뷰
 
-Leaflet.js와 OpenStreetMap을 사용합니다. 주소 검색은 Nominatim API를 호출합니다.
-
-### 주소 → 좌표 변환
-
-```javascript
-function searchMapAddr() {
-  var url = 'https://nominatim.openstreetmap.org/search'
-    + '?q=' + encodeURIComponent(q)
-    + '&format=json&limit=1&accept-language=ko';
-  fetch(url).then(r => r.json()).then(function(data) {
-    var lat = parseFloat(data[0].lat);
-    var lng = parseFloat(data[0].lon);
-    var addr = data[0].display_name.split(',').slice(0, 3).join(', ');
-    placeRegMarker(lat, lng, addr);
-  });
-}
-```
-
-선택한 좌표는 `ST.mapCoords = { lat, lng, addr }`에 저장되고, 게시물 등록 시 `coords` 컬럼(jsonb)에 함께 저장됩니다.
-
-상세 보기에서 `coords`가 있으면 지도를 렌더링합니다:
-
-```javascript
-if (p.coords) {
-  setTimeout(function() { initDetMap(p.coords.lat, p.coords.lng); }, 80);
-}
-```
-
-`setTimeout(80ms)` 딜레이는 DOM에 지도 컨테이너가 삽입된 후 Leaflet이 초기화되도록 보장하기 위함입니다.
-
-### 핀 규칙 (수원대 고정)
-
-- 학교는 `수원대학교`로 고정되며 학교 선택/변경 화면은 사용하지 않습니다 (`SCHOOL`).
-- **습득물은 지도 핀이 필수**, 분실물은 선택입니다 (`syncMapReq()`, 등록 시 `ST.mapCoords` 검사).
-- 핀은 지도 클릭, 주소 검색, `📡 내 위치`(GPS)로 찍고, 드래그로 옮길 수 있습니다. 클릭·드래그한 좌표는 Nominatim reverse로 주소를 채웁니다.
-- 모든 지도는 수원대 중심 반경 약 5km(`NEAR_BOUNDS`)로 제한되며, 범위 밖에는 핀을 찍을 수 없습니다.
-- 핀을 찍으면 지도 아래 `상세 위치` 칸(예: 공학관 3층 302호 앞)에 적을 수 있고 `coords.detail`에 저장됩니다.
-- 피드의 `🗺️ 지도` 탭에서 진행 중이고 핀이 있는 **습득물만** 한 지도에서 볼 수 있고, 핀을 누르면 상세로 이동합니다 (`openAllMap()`).
+- **지도**: 카카오 지도. 수원대 중심 약 5km 안에서만 핀을 찍을 수 있습니다. 지도 클릭, 주소 검색, 내 위치(GPS)로 찍고 끌어서 옮깁니다. 주소는 카카오 역지오코딩으로 채우고, 실패하면 OpenStreetMap Nominatim을 씁니다.
+- **지도 보기**: 피드와 같은 필터 결과를 분실물·습득물 핀으로 보여 줍니다.
+- **거리뷰** `mountRoadview()`: 네이버 지도 JS v3 파노라마를 먼저 띄웁니다. 캠퍼스 사진이 2024 ~ 2026년 촬영이라 지금 건물과 같습니다. 카카오 로드뷰 캠퍼스 사진은 2011년입니다.
+  - 핀 쪽을 바라보도록 시점을 돌리고, 핀 마커와 촬영 연월을 표시합니다.
+  - 근처에 네이버 사진이 없거나 150m보다 멀면, 또는 키 인증이 실패하면 카카오 로드뷰(`mountKakaoRoadview`)로 대신 띄웁니다.
+  - 네이버 Client ID는 콘솔에 등록한 서비스 주소에서만 동작합니다(`NAVER_KEYS`). 거리뷰 이미지는 화면에만 띄우고 저장하지 않습니다.
+- 게시물 페이지, 등록 화면(핀을 찍으면), 지도 보기에서 거리뷰를 볼 수 있습니다.
 
 ---
 
-## 9. 좋아요 & 조회수
+## 8. 비슷한 글 찾기(AI 매칭)
 
-- 좋아요: `API.like(id)` → 서버가 (게시물, 나)를 넣거나 빼고 좋아요 누른 닉네임 목록을 돌려줍니다. 동시에 눌러도 서로 덮어쓰지 않습니다.
-- 조회수: 상세를 처음 열 때 `API.view(id)` → 서버가 한 사람당 한 번만 올립니다.
+`index.html`의 `// ==AI-MATCH-START==` ~ `// ==AI-MATCH-END==` 블록입니다. 같은 코드를 `push_match.js`와 `tests/aimatch_eval.js`가 그대로 읽어 씁니다.
 
----
+### 글 점수 `aimScore()`
 
-## 10. 1:1 채팅
+`aimAnalyze()`가 제목·설명에서 물품 종류(하위 종류), 브랜드·모델, 대표 색, 장소, 날짜를 뽑고, 항목별 점수를 가중 합산합니다.
 
-게시물마다 **글쓴이 ↔ 문의한 사람** 방이 하나씩 생깁니다. 한 게시물에 여러 사람이 문의하면 방도 여러 개입니다.
-
-| 동작 | 함수 | API |
-|---|---|---|
-| 게시물에서 "채팅하기" | `doChat(postId)` | `POST api/chat/rooms` — 방을 열거나 만듦 (내 글에는 불가) |
-| 채팅 목록 | `openChatList()` · `refreshRooms()` | `GET api/chat/rooms` — 내가 글쓴이거나 문의한 사람인 방 (메시지 있는 방만) |
-| 메시지 받기 | `pollChat()` | `GET api/chat/rooms/{id}/messages?after=마지막id` |
-| 메시지 보내기 | `sendMsg()` | `POST api/chat/rooms/{id}/messages` |
-| 읽음 처리 | `pollChat()` | `POST api/chat/rooms/{id}/read` |
-| 나가기 | `leaveChat()` | `POST api/chat/rooms/{id}/leave` — 상대가 새 메시지를 보내면 다시 보임 |
-
-- **새 메시지 확인**: 우리 서버는 채팅 화면이 열려 있으면 2.5초마다(`CHAT_POLL_MS`), 그 밖에는 15초마다 채팅 목록을 다시 받아 헤더 배지(안 읽은 메시지 수)를 갱신합니다. 탭이 안 보일 때는 쉽니다.
-- Supabase 는 Realtime(`API.watch`)으로 내 방의 새 메시지를 바로 받고, 주기 확인은 놓친 메시지용으로만 합니다 (채팅 화면 10초).
-- 글쓴이 쪽 목록에는 "내 글 문의" 표시가 붙습니다.
-- 다른 사람의 방은 읽을 수도 쓸 수도 없습니다 (서버가 404).
-
-### 샘플 글쓴이 자동 응답
-
-샘플 글쓴이(`samples.json` 의 `authors`)에게 메시지를 보내면 시연용 답이 옵니다.
-`scripted_replies` 에 게시물 제목이 있으면 그 답을 순서대로(다 쓰면 멈춤), 없으면 `random_replies` 중 하나.
-서버는 `backend.py` 의 `sample_reply()`, 데모 모드는 `makeDemoApi()` 의 `send` 가 같은 규칙으로 처리합니다.
-
----
-
-## 11. 유저 프로필
-
-`openProfile(author)` — 특정 닉네임을 가진 유저의 게시물을 `ST.posts`에서 필터링하여 표시합니다. 서버에 다시 묻지 않고 이미 불러온 데이터를 사용합니다.
-
-```javascript
-function openProfile(author) {
-  var posts = ST.posts
-    .filter(p => p.author === author)
-    .sort((a, b) => b.id - a.id);
-  // 통계 및 게시물 목록 렌더링
-}
-```
-
-통계 카드:
-- **전체 게시물**: `posts.length`
-- **분실물**: `type === 'lost' && status !== 'resolved'`
-- **습득물**: `type === 'found' && status !== 'resolved'`
-- **해결됨**: `status === 'resolved'`
-
----
-
-## 12. 상태 변경
-
-게시물 작성자만 상태를 변경할 수 있습니다. 상세 보기에서 `isMine` 조건으로 버튼을 제어합니다:
-
-```javascript
-var isMine = p.author === ST.me;
-var actBtns = isMine
-  ? likeBtn + editBtn + statusBtn + deleteBtn
-  : likeBtn + chatBtn;
-```
-
-바텀시트 픽커에서 선택 시:
-
-```javascript
-async function pickStatus(status) {
-  if (status === 'resolved') { openHelperPicker(id); return; }  // 13장 매너온도 흐름
-  replacePost(await API.setStatus(id, status));   // 서버가 글쓴이인지 확인
-  openDet(id);  // 상세 보기 새로고침 (views 중복 카운트 방지됨)
-}
-```
-
----
-
-## 13. 매너온도
-
-당근마켓 매너온도처럼, 물건을 주고받은 두 사람이 서로 남긴 평가로 온도가 오르내립니다.
-
-### 흐름
-
-1. 작성자가 상태를 **해결됨**으로 바꾸면 `#helper-ov`가 열립니다. "누구 덕분에 해결됐나요?"
-   - 그 글에서 채팅한 사람 목록 (`chat_messages.from_user`, 작성자 제외)
-   - 닉네임 직접 입력 (가입한 닉네임만, 본인 불가)
-   - "상대 없이 해결됨으로 바꾸기" (평가 안 함)
-2. 고르면 `posts.resolved_with`에 저장하고, 바로 상대 평가 창(`#rev-ov`)을 띄웁니다.
-3. 상대방은 그 글 상세 화면에서 **⭐ 매너 평가 남기기** 버튼으로 평가합니다 (`pendingReviewTarget()`).
-4. 같은 글에서 같은 상대에게는 한 번만 평가할 수 있습니다 (`reviews` 의 unique 제약 + `hasReviewed()`).
-5. 다시 **진행 중**으로 바꾸면 `resolved_with`는 비워지고, 이미 남긴 평가는 그대로 남습니다.
-
-### 평가 항목 (`GOOD_TAGS` / `BAD_TAGS`)
-
-| 😊 좋았어요 | 😞 아쉬웠어요 |
+| 항목 | 가중치 (`AIM_W`) |
 |---|---|
-| 답장이 빨라요 | 연락이 끊겼어요 |
-| 약속 시간을 잘 지켜요 | 약속을 지키지 않았어요 |
-| 물건을 깨끗하게 보관해줬어요 | 불친절했어요 |
-| 위치를 정확히 알려줬어요 | 물건 상태가 설명과 달랐어요 |
-| 친절하고 매너가 좋아요 | |
+| 종류·모델 | 0.45 |
+| 색상 | 0.15 |
+| 장소 | 0.15 |
+| 날짜 | 0.10 |
+| 설명 | 0.10 |
+| 카테고리 | 0.05 |
 
-한 줄 후기(100자)는 선택입니다.
+- 캠퍼스 안은 어디든 가깝고 같은 주라, 장소·날짜는 보조 점수입니다.
+- 종류만 같다고 추천하지 않습니다. 색·브랜드·설명·사진 중 구별되는 근거가 하나는 있어야 추천합니다(`aimPick`).
+- 색이 다르거나 구성이 다르면 '제외한 글'로 이유와 함께 보여 줍니다.
 
-### 온도 계산 `mannerOf(nick)`
+### 사진 점수 `aimApplyImage()`
 
-온도는 따로 저장하지 않고 `reviews` 표에서 매번 계산합니다. 계산식을 바꿔도 데이터가 꼬이지 않습니다.
+`POST /api/match/images`가 Workers AI 멀티모달 임베딩(`embeddinggemma-2`)으로 사진을 벡터화하고 코사인 유사도를 돌려줍니다. 벡터는 `data/imgvec.db`에 캐시합니다.
 
-| 항목 | 값 (`MANNER`) |
+| 상수 | 값 | 뜻 |
+|---|---|---|
+| `AIM_W_IMG` | 0.30 | 사진↔사진 비교 반영 비율 |
+| `AIM_W_TXTIMG` | 0.10 | 사진이 한쪽만 있을 때 글↔사진 비교 반영 비율 |
+| `AIM_IMG_HI` / `AIM_IMG_LO` | 0.90 / 0.75 | 사진이 '매우 비슷'·'비슷'으로 보이는 기준 |
+
+사진 비교가 실패하면 글 점수만으로 추천합니다.
+
+### 어디서 쓰나
+
+- 등록 직후 자동 추천(`#ai-scr`), 등록 전 '비슷한 글 찾아보기'
+- 매칭 탭: 내 글마다 비슷한 글 수와 알림 종, 글을 올리지 않고도 검색
+- 분실→습득, 습득→분실 양방향 (`aimLabel`)
+
+### 측정
+
+`node tests/aimatch_eval.js` — 팀 테스트셋 50건(정답 10쌍, 비슷하지만 다른 물건 10쌍, 대응 없음)에서 정답 1위 10/10, 다른 물건 오추천 0건, 습득→분실 1위 10/10.
+
+---
+
+## 9. 알림과 웹 푸시
+
+### 알림 센터
+
+종 모양 버튼(`#notif-scr`)에 네 종류를 모읍니다.
+
+| 종류 | 감지 | 누르면 |
+|---|---|---|
+| 1:1 채팅 | `detectChat()`: 채팅 목록의 안 읽은 메시지 | 그 채팅방 |
+| 유사도 매칭 | 새 글이 내 글과 짝이 되면 | 매칭 결과 |
+| 관심 등록 | `detectLikes()`: 내 글에 하트 | 그 게시물 |
+| 매너 평가 | `detectReviews()`: 나에게 온 평가 | 프로필 |
+
+종류별 ON/OFF는 알림 설정(`#notifset-scr`, `NOTIF_KINDS`)에서, 글별 매칭 알림은 매칭 탭과 등록 화면의 '알림 받기' 체크에서 바꿉니다. 분실물과 습득물은 체크 문구가 다릅니다.
+
+### 웹 푸시 (앱을 꺼 둬도)
+
+1. 알림 설정에서 '이 기기에서 푸시 알림 받기' → `enablePush()`가 서비스 워커(`sw.js`)를 등록하고 브라우저 구독을 만듭니다.
+2. 구독을 `POST /api/push/subscribe`로 보냅니다. 서버는 Supabase 토큰을 `/auth/v1/user`로 확인한 뒤 `data/push.db`에 저장합니다.
+3. `push.py`가 20초마다 서비스 키로 새 메시지·새 글·관심·평가를 확인합니다. 새 글은 `push_match.js`로 매칭을 판정합니다.
+4. 받는 사람의 종류별 설정(`POST /api/push/prefs`)을 지켜 VAPID로 보냅니다.
+5. `sw.js`는 앱을 보고 있지 않을 때만 시스템 알림을 띄우고, 누르면 `#chat=번호`, `#post=번호`, `#notif`로 엽니다(`handleDeepLink`). 테스트 알림(`POST /api/push/test`)은 항상 띄웁니다.
+
+- 아이폰은 홈 화면에 추가한 뒤 그 아이콘으로 열어야 켤 수 있습니다(iOS 16.4 이상).
+- 데모 모드에서는 푸시를 켤 수 없고, 앱 안 알림만 동작합니다.
+
+---
+
+## 10. 1:1 채팅과 거래 완료
+
+게시물마다 글쓴이↔문의자 방이 하나씩 생깁니다. 내 글에는 채팅할 수 없습니다.
+
+| 동작 | 함수 | 운영(Supabase RPC) |
+|---|---|---|
+| 채팅하기 | `doChat()` | `open_room` |
+| 목록 | `openChatList()`, `refreshRooms()`(15초) | `list_rooms` |
+| 메시지 받기 | `pollChat()` + Realtime | `room_messages` |
+| 보내기 / 사진 | `sendMsg()` | `send_message` / `send_image` |
+| 읽음 | `pollChat()` | `mark_read`, `room_read` |
+| 나가기 | `leaveChat()` | `leave_room` (상대가 새 메시지를 보내면 다시 보임) |
+
+Supabase는 Realtime으로 새 메시지를 바로 받고, 주기 확인(10초)은 놓친 메시지용입니다. 자체 서버는 2.5초마다 확인합니다.
+
+### 거래 바 `renderTradeBar()`
+
+채팅방 위에 거래 상태가 보입니다.
+
+- **글쓴이**: '@상대 님과 물건을 주고받았나요?' → **거래 완료로 바꾸기**(`tradeDone`). 확인창을 거쳐 글이 '해결됨'이 되고, 채팅 상대가 거래 상대(`resolved_with`)로 자동 지정되며, 바로 매너 평가 창이 열립니다.
+- **문의자**: 글쓴이가 거래 완료로 바꾸면 매너 평가를 남길 수 있다고 안내합니다.
+- 거래가 끝나면 '거래 완료 · @상대 님과 해결'과 **매너 평가 남기기** 버튼(이미 남겼으면 '평가 완료')이 보입니다. 글쓴이는 **진행 중으로 되돌리기**(`tradeUndo`)도 할 수 있습니다.
+
+게시물 페이지의 상태 변경(`#spick-ov` → `#helper-ov`)에서 채팅한 사람 중 거래 상대를 직접 고를 수도 있습니다.
+
+---
+
+## 11. 매너온도
+
+물건을 주고받은 두 사람이 서로 남긴 평가로 온도가 오르내립니다. 온도는 저장하지 않고 `reviews`에서 매번 계산합니다(`mannerOf`).
+
+| 항목 | 값 |
 |---|---|
 | 시작 온도 | 36.5°C |
 | 좋은 항목 1개 | +0.1° |
 | 아쉬운 항목 1개 | −0.3° |
-| 물건을 찾아준 사람이 받은 평가에 아쉬운 항목이 없을 때 | +0.5° (찾아준 물건 수 +1) |
+| 물건을 찾아준 사람이 아쉬운 항목 없는 평가를 받으면 | +0.5° (찾아준 물건 수 +1) |
 | 범위 | 0 ~ 99°C |
 
-"찾아준 사람"은 분실물 글이면 `resolved_with`, 습득물 글이면 작성자입니다. 평가를 저장할 때 `reviews.returned`에 기록합니다.
+- 좋은 항목: 답장이 빨라요, 약속 시간을 잘 지켜요, 물건을 깨끗하게 보관해줬어요, 위치를 정확히 알려줬어요, 친절하고 매너가 좋아요.
+- 아쉬운 항목: 연락이 끊겼어요, 약속을 지키지 않았어요, 불친절했어요, 물건 상태가 설명과 달랐어요. 아쉬운 항목과 그 후기는 본인 프로필에서만 보입니다.
+- 온도에 따라 칭호(갓 입학한 새내기 ~ 찾았대 용광로)가 붙고, 활동 경험치로 티어가 오릅니다.
+- '찾아준 사람'은 분실물 글이면 거래 상대, 습득물 글이면 글쓴이입니다. 서버가 정해 `reviews.returned`에 기록합니다.
 
-### 온도 칭호 (`TIERS`)
+---
 
-| 온도 | 칭호 |
+## 12. 프로필·설정
+
+### 프로필 `openProfile()`
+
+닉네임, 매너온도, 칭호를 보여 주고, 아래로 **게시물 목록 → 받은 매너 평가 → 티어 목록** 순서입니다. 프로필에서도 신고할 수 있습니다.
+
+### 설정(내 정보) `openMenu()` → `#set-scr`
+
+| 섹션 | 항목 |
 |---|---|
-| 36.5° ~ | 🌱 갓 입학한 새내기 |
-| 38° ~ | ☕ 따뜻한 선배 |
-| 42° ~ | 🧤 손난로 같은 사람 |
-| 48° ~ | 🔥 캠퍼스 난로 |
-| 55° ~ | 🌡️ 인간 온풍기 |
-| 65° ~ | ☀️ 걸어다니는 햇살 |
-| 80° ~ | 🌋 찾았대 용광로 |
+| 계정 | 아이디(학번), 학교 이메일, 이메일 인증, 비밀번호 변경(`openPwChange`: 현재 비밀번호 + 새 비밀번호 두 번), 내 프로필·게시물 |
+| 앱 설정 | 다크 모드(시스템·라이트·다크, `setThemeMode`), 알림 설정, 앱 데이터 정리(알림 기록·보기 설정 지우기) |
+| 이용 안내 | 문의하기(고객센터), 이용약관, 개인정보 처리방침, 정보 동의 내역 |
+| 기타 | 로그아웃(확인창), 회원 탈퇴(고객센터 문의로 접수) |
 
-36.5°C 아래는 칭호를 보여주지 않습니다.
+---
 
-### 화면에 보이는 곳
+## 13. 고객센터·신고·동의
 
-- **프로필**: 온도, 막대, 표정, 칭호, 찾아준 물건 수, 받은 칭찬 목록, 최근 후기 3개
-  - 👎 항목과 아쉬운 평가의 후기는 **본인 프로필에서만** 보입니다.
-- **게시물 상세**: 작성자 옆 온도 칩, 해결된 글은 "🤝 @상대 님과 해결됐어요"
-- **채팅 헤더**: 상대 닉네임 옆 온도 칩
-- **메뉴**: 내 매너온도
+- **고객센터** `#support-scr`: 오류·불편사항·개선 제안·신고·기타를 사진과 함께 접수하고(`create_inquiry`), 팀 답변을 실시간으로 받습니다. 답변이 오면 설정의 문의하기 옆에 빨간 점이 뜹니다.
+- **신고** `#report-scr`: 게시물·프로필·채팅에서 거짓 글, 약속 불이행, 욕설, 금품 요구 등을 신고합니다. 신고는 `inquiries`에 `kind='report'`로 들어가고, 팀이 확인해 경고·삭제·이용 제한을 합니다.
+- **동의와 처리방침** `#policy-scr`: 이용약관, 개인정보 처리방침(수집 항목·목적, 보관 기간, 외부 처리: Workers AI·카카오 지도·네이버 거리뷰·Brevo), 내가 동의한 내역을 앱 안에서 봅니다.
 
-### 저장 규칙 (`POST api/reviews`)
+---
 
-- 해결된 게시물에서 **글쓴이 ↔ 도와준 사람(`resolved_with`)** 끼리만, 서로 한 번씩 남길 수 있습니다.
-- `returned`(받은 사람이 물건을 찾아준 사람인지)는 서버가 정합니다: 분실물이면 도와준 사람, 습득물이면 글쓴이.
-- 도와준 사람 후보는 그 글에 채팅한 사람들입니다 (`GET api/posts/{id}/partners`).
+## 14. 데모 모드
 
-### 데모 모드
+주소 뒤에 `?demo=1`을 붙이면 로그인 없이 `데모사용자`로 들어갑니다.
 
-샘플 평가 10개(`samples.json` 의 `reviews`)가 함께 채워집니다. 해결된 샘플 글 "파란색 나이키 후드 분실"은 데모사용자가 찾아준 것으로 되어 있어서, 그 글 상세에서 바로 평가 흐름을 볼 수 있습니다.
+- `samples.json`의 샘플 글·평가가 채워지고, 실제 DB에는 아무것도 기록되지 않습니다.
+- 글을 올리면 약 10~20초 뒤 짝이 되는 데모 글이 올라와 종 알림과 매칭 흐름을 볼 수 있습니다.
+- 샘플 글쓴이에게 채팅하면 자동 답장이 옵니다. 해결된 샘플 글 '파란색 나이키 후드'는 데모사용자가 찾아준 것으로 되어 있어 거래 완료·매너 평가 흐름을 바로 볼 수 있습니다.
+- 푸시 알림은 실제 서비스에서만 켤 수 있습니다.
