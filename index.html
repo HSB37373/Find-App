@@ -184,7 +184,11 @@
     /* ── 바텀 시트(등록·상세·지도·평가) ── */
     .overlay{position:fixed;inset:0;background:rgba(10,20,16,.45);display:none;align-items:flex-end;justify-content:center;z-index:1000;}
     .overlay.on{display:flex;}
-    #det-ov{z-index:2600;}  /* 프로필(2500)·채팅(2000) 화면에서 게시물을 열어도 그 위에 보이도록 */
+    /* 게시물은 팝업이 아니라 한 화면(페이지)으로 연다. 프로필(2500)·채팅(2000) 위에서도 보이도록 */
+    .det-page{position:fixed;inset:0;max-width:560px;margin:0 auto;background:var(--surface);display:none;flex-direction:column;z-index:2600;}
+    .det-page.on{display:flex;}
+    .det-scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;}
+    .det-scroll .det-img{margin-top:12px;}
     .sheet{background:var(--surface);border-radius:20px 20px 0 0;width:100%;max-width:560px;max-height:92vh;overflow-y:auto;}
     .sheet-handle,.spick-handle{width:40px;height:4px;background:var(--line);border-radius:2px;margin:10px auto 0;}
     .sheet-head{display:flex;justify-content:space-between;align-items:center;padding:12px 18px 10px;position:sticky;top:0;background:var(--surface);z-index:1;}
@@ -1188,15 +1192,15 @@
 </div>
 
 <!-- 상세 모달 -->
-<div class="overlay" id="det-ov" onclick="if(event.target===this)closeDet()">
-  <div class="sheet" style="max-height:94vh">
-    <div class="sheet-handle"></div>
-    <div class="sheet-head">
-      <span class="sheet-title">게시물 상세</span>
-      <button class="sheet-close" onclick="closeDet()">×</button>
-    </div>
-    <div id="det-body"></div>
+<div class="det-page" id="det-ov">
+  <div class="scr-brand" role="button" tabindex="0" title="홈으로" onclick="goHomeAll()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goHomeAll();}">
+    <img src="logo-centered.png" alt="수원대학교 로고"><span class="scr-brand-t">찾았대</span><span class="scr-brand-s">수원대학교</span>
   </div>
+    <div class="chat-hd">
+    <button class="chat-back" onclick="closeDet()" aria-label="뒤로">←</button>
+    <div style="flex:1"><div class="chat-nm">게시물</div></div>
+  </div>
+  <div class="det-scroll" id="det-scroll"><div id="det-body"></div></div>
 </div>
 
 <!-- 채팅 -->
@@ -2525,12 +2529,29 @@ async function openDet(id){
       +(revTo?'<div class="det-actions" style="border-top:none;padding-top:0"><button class="rev-cta" data-nm="'+esc(revTo)+'" onclick="openReview('+id+',this.dataset.nm)">'+ic('star')+' @'+esc(revTo)+' 님에게 매너 평가 남기기</button></div>':'')
       +'<div class="det-actions">'+actBtns+'</div>'
     +'</div>';
+  var wasOpen=document.getElementById('det-ov').classList.contains('on');
   document.getElementById('det-ov').classList.add('on');
+  if(!wasOpen){
+    document.getElementById('det-scroll').scrollTop=0;
+    // 휴대폰 뒤로가기로 게시물만 닫히게 (앱을 떠나지 않도록)
+    try{if(!(history.state&&history.state.det))history.pushState({det:id},'');}catch(e){}
+  }
   document.querySelector('.fab-wrap').style.display='none';
   if(p.coords) setTimeout(function(){initDetMap(p.coords.lat,p.coords.lng);mountRoadview(document.getElementById('det-rv'),p.coords.lat,p.coords.lng,p.location);},80);
   render();
 }
+var _detBack=false;
 function closeDet(){
+  var open=document.getElementById('det-ov').classList.contains('on');
+  // 게시물을 열 때 쌓은 기록을 되돌린다. 바로 닫고, 뒤늦게 오는 popstate 는 무시한다
+  if(open&&history.state&&history.state.det){_detBack=true;try{history.back();}catch(e){_detBack=false;}}
+  closeDetNow();
+}
+window.addEventListener('popstate',function(){
+  if(_detBack){_detBack=false;return;}
+  if(document.getElementById('det-ov').classList.contains('on'))closeDetNow();   // 휴대폰 뒤로가기
+});
+function closeDetNow(){
   document.getElementById('det-ov').classList.remove('on');
   var busy=['profile-scr','ai-scr','notif-scr'].some(function(id){return document.getElementById(id).classList.contains('on');});
   if(!busy) document.querySelector('.fab-wrap').style.display='';
