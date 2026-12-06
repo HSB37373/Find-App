@@ -511,6 +511,19 @@
     .tb-btn{padding:7px 12px;border-radius:999px;background:var(--brand);color:var(--brand-ink);font-size:12.5px;font-weight:700;display:inline-flex;align-items:center;gap:4px;flex:none;}
     .tb-link{font-size:12px;color:var(--brand-soft-ink);text-decoration:underline;text-underline-offset:2px;flex:none;}
     .tb-done{font-size:12px;font-weight:700;color:var(--ok);flex:none;}
+    .cf-ov{position:fixed;inset:0;background:rgba(10,20,16,.5);display:none;align-items:center;justify-content:center;z-index:5000;padding:24px;}
+    .cf-ov.on{display:flex;}
+    .cf-box{background:var(--surface);border-radius:20px;padding:22px 20px 16px;width:100%;max-width:340px;box-shadow:var(--shadow);text-align:center;animation:cf-in .16s ease-out;}
+    @keyframes cf-in{from{transform:scale(.96);opacity:0}to{transform:none;opacity:1}}
+    @media (prefers-reduced-motion:reduce){.cf-box{animation:none;}}
+    .cf-ic{width:48px;height:48px;border-radius:50%;margin:0 auto 12px;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand-soft-ink);}
+    .cf-ic .ic{width:24px;height:24px;} .cf-ic.danger{background:var(--bad-soft);color:var(--bad);}
+    .cf-title{font-size:17px;font-weight:700;margin-bottom:6px;}
+    .cf-body{font-size:13.5px;color:var(--ink-2);line-height:1.55;margin-bottom:18px;}
+    .cf-btns{display:flex;gap:8px;}
+    .cf-btns button{flex:1;padding:12px;border-radius:12px;font-size:15px;font-weight:600;}
+    .cf-no{background:var(--chip);color:var(--ink-2);}
+    .cf-yes{background:var(--brand);color:var(--brand-ink);} .cf-yes.danger{background:var(--bad);color:#fff;}
     .chat-leave-btn{background:var(--chip);color:var(--ink-2);padding:7px 12px;border-radius:999px;font-size:12.5px;font-weight:600;flex-shrink:0;}
     .chat-msgs{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px;}
     .msg{display:flex;flex-direction:column;}
@@ -1023,6 +1036,16 @@
   <button class="nav-btn" onclick="openChatList()"><i data-ic="message-circle"></i>메시지</button>
   <button class="nav-btn" onclick="openProfile(ST.me)"><i data-ic="user"></i>내 정보</button>
 </div></nav>
+
+<!-- 앱 확인창 (브라우저 기본 확인창 대신) -->
+<div class="cf-ov" id="cf-ov" onclick="if(event.target===this)cfAnswer(false)" role="dialog" aria-modal="true" aria-labelledby="cf-title">
+  <div class="cf-box">
+    <div class="cf-ic" id="cf-ic"></div>
+    <div class="cf-title" id="cf-title"></div>
+    <div class="cf-body" id="cf-body"></div>
+    <div class="cf-btns"><button class="cf-no" onclick="cfAnswer(false)">취소</button><button class="cf-yes" id="cf-yes" onclick="cfAnswer(true)">확인</button></div>
+  </div>
+</div>
 
 <!-- Toast -->
 <div class="toast-wrap"><div class="toast" id="toast"></div></div>
@@ -2783,7 +2806,7 @@ async function toggleLike(id){
   openDet(id);
 }
 async function deletePost(id){
-  if(!confirm('게시물을 삭제할까요?'))return;
+  if(!await appConfirm({title:'게시물을 삭제할까요?',body:'삭제하면 되돌릴 수 없어요. 사진과 채팅방도 함께 지워져요.',ok:'삭제',danger:true}))return;
   try{await API.deletePost(id);}catch(e){toast(e.msg);return;}
   ST.posts=ST.posts.filter(function(x){return x.id!==id;});
   ST.roomList=(ST.roomList||[]).filter(function(r){return r.post_id!==id;});
@@ -2913,7 +2936,7 @@ function renderTradeBar(){
 }
 async function tradeDone(){
   var t=curTrade();if(!t||t.R.role!=='owner')return;
-  if(!confirm('@'+t.R.other+' 님과 거래한 것으로 처리할까요? 글이 ‘해결됨’으로 바뀌어요.'))return;
+  if(!await appConfirm({title:'거래 완료로 바꿀까요?',body:'@'+t.R.other+' 님과 거래한 것으로 처리하고 글을 ‘해결됨’으로 바꿔요. 이어서 매너 평가를 남길 수 있어요.',ok:'거래 완료',icon:'handshake'}))return;
   try{replacePost(await API.setStatus(t.p.id,'resolved',t.R.other));}catch(e){toast(e.msg||'상태를 바꾸지 못했어요');return;}
   render();renderTradeBar();
   toast('거래 완료! @'+t.R.other+' 님에게 매너 평가를 남겨 주세요');
@@ -2921,7 +2944,7 @@ async function tradeDone(){
 }
 async function tradeUndo(){
   var t=curTrade();if(!t||t.R.role!=='owner')return;
-  if(!confirm('이 글을 다시 ‘진행 중’으로 바꿀까요?'))return;
+  if(!await appConfirm({title:'진행 중으로 되돌릴까요?',body:'글이 다시 ‘찾는 중/보관 중’으로 보이고, 거래 상대 지정이 풀려요.',ok:'되돌리기'}))return;
   try{replacePost(await API.setStatus(t.p.id,'active'));}catch(e){toast(e.msg||'상태를 바꾸지 못했어요');return;}
   render();renderTradeBar();toast('진행 중으로 바꿨어요');
 }
@@ -3002,7 +3025,7 @@ function closeChat(){
 }
 
 async function leaveChat(){
-  if(!confirm('채팅방을 나갈까요? 상대가 새 메시지를 보내면 다시 보여요.'))return;
+  if(!await appConfirm({title:'채팅방을 나갈까요?',body:'목록에서 사라져요. 상대가 새 메시지를 보내면 다시 보여요.',ok:'나가기',danger:true}))return;
   var rid=curRoomId();
   try{await API.leave(rid);}catch(e){toast(e.msg);return;}
   ST.roomList=(ST.roomList||[]).filter(function(r){return r.id!==rid;});
@@ -3555,6 +3578,24 @@ async function submitPost(){
   }finally{_submitting=false;}
 }
 var _submitting=false;
+
+// 앱 확인창: await appConfirm({title, body, ok, danger, icon}) → true/false
+var _cfResolve=null;
+function appConfirm(o){
+  o=typeof o==='string'?{title:o}:(o||{});
+  if(_cfResolve)_cfResolve(false);
+  document.getElementById('cf-title').textContent=o.title||'계속할까요?';
+  document.getElementById('cf-body').textContent=o.body||'';
+  document.getElementById('cf-body').hidden=!o.body;
+  var ic=document.getElementById('cf-ic');ic.className='cf-ic'+(o.danger?' danger':'');ic.innerHTML=ic_(o.icon||(o.danger?'trash-2':'check'));
+  var y=document.getElementById('cf-yes');y.textContent=o.ok||'확인';y.className='cf-yes'+(o.danger?' danger':'');
+  document.getElementById('cf-ov').classList.add('on');
+  setTimeout(function(){y.focus();},30);
+  return new Promise(function(res){_cfResolve=res;});
+}
+function ic_(n){return ic(n);}
+function cfAnswer(v){document.getElementById('cf-ov').classList.remove('on');var r=_cfResolve;_cfResolve=null;if(r)r(v);}
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&document.getElementById('cf-ov').classList.contains('on'))cfAnswer(false);});
 
 function toast(msg){
   var el=document.getElementById('toast');
