@@ -4486,11 +4486,15 @@ async function swInit(){
   if(!('serviceWorker' in navigator)||location.protocol!=='https:')return;
   try{
     PUSH.reg=await navigator.serviceWorker.register('sw.js');
+    try{PUSH.reg.update();}catch(e){}   // 서비스 워커가 바뀌었으면 바로 새 버전으로
     if(PUSH.reg.pushManager)PUSH.sub=await PUSH.reg.pushManager.getSubscription();
   }catch(e){console.warn('sw',e);}
   navigator.serviceWorker.addEventListener('message',function(ev){
     var d=ev.data||{};
-    if(d.type==='push'){refreshRooms();refreshPosts();}
+    if(d.type==='push'){
+      if(d.data&&d.data.tag==='test')toast('테스트 알림이 도착했어요. 알림이 안 보이면 기기의 방해 금지·알림 설정을 확인해 주세요');
+      refreshRooms();refreshPosts();
+    }
     if(d.type==='open'&&d.url){var i=d.url.indexOf('#');if(i>-1)handleDeepLink(d.url.slice(i));}
   });
 }
