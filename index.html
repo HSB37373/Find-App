@@ -1069,6 +1069,7 @@
 <div class="pw-ov" id="pw-ov" onclick="if(event.target===this)closePwChange()" role="dialog" aria-modal="true">
   <div class="cf-box">
     <div class="cf-title">비밀번호 변경</div>
+    <div class="afg"><div class="afl">현재 비밀번호</div><input class="afi" id="pw-cur" type="password" maxlength="72" placeholder="지금 쓰는 비밀번호" autocomplete="current-password"></div>
     <div class="afg"><div class="afl">새 비밀번호</div><input class="afi" id="pw-new" type="password" maxlength="72" placeholder="6자 이상" autocomplete="new-password"></div>
     <div class="afg"><div class="afl">새 비밀번호 확인</div><input class="afi" id="pw-new2" type="password" maxlength="72" placeholder="다시 입력" autocomplete="new-password" onkeydown="if(event.key==='Enter')submitPwChange()"></div>
     <div class="auth-err" id="pw-err"></div>
@@ -1491,7 +1492,7 @@ var serverApi={
   resend:function(email){return req('POST','api/auth/resend',{email:email});},
   forgot:function(email){return req('POST','api/auth/forgot',{email:email});},
   account:function(){return req('GET','api/auth/me');},
-  changePassword:function(pw){return req('POST','api/auth/password',{password:pw});},
+  changePassword:function(cur,pw){return req('POST','api/auth/password',{current_password:cur,password:pw});},
   resetPassword:function(b){return req('POST','api/auth/reset',b);},
   login:function(b){return req('POST','api/auth/login',b);},
   me:function(){return req('GET','api/auth/me');},
@@ -1779,7 +1780,12 @@ function makeSupabaseApi(sb){
     me:myProfile,
     token:async function(){var s=(await sb.auth.getSession()).data.session;return s?s.access_token:null;},
     account:async function(){var u=(await sb.auth.getUser()).data.user;if(!u)return {};var m=u.user_metadata||{};return {email:u.email,student_id:m.student_id||null,consent:m.consent||null};},
-    changePassword:async function(pw){var r=await sb.auth.updateUser({password:pw});if(r.error)throw authFail(r.error,'pw');return {ok:true};},
+    changePassword:async function(cur,pw){
+      var u=(await sb.auth.getUser()).data.user;if(!u)throw {msg:'로그인이 필요해요.'};
+      var v=await sb.auth.signInWithPassword({email:u.email,password:cur});   // 현재 비밀번호 확인
+      if(v.error)throw {msg:v.error.code==='invalid_credentials'?'현재 비밀번호가 맞지 않아요.':authFail(v.error).msg};
+      var r=await sb.auth.updateUser({password:pw});if(r.error)throw authFail(r.error,'pw');return {ok:true};
+    },
     logout:function(){return sb.auth.signOut();},
     posts:function(){return rpc('list_posts',{p_univ:SCHOOL});},
     createPost:async function(b){
@@ -2639,19 +2645,21 @@ function openConsentInfo(){
 }
 function openPwChange(){
   if(DEMO){toast('데모 모드에서는 비밀번호를 바꿀 수 없어요');return;}
-  ['pw-new','pw-new2'].forEach(function(id){document.getElementById(id).value='';});
+  ['pw-cur','pw-new','pw-new2'].forEach(function(id){document.getElementById(id).value='';});
   document.getElementById('pw-err').classList.remove('on');
-  document.getElementById('pw-ov').classList.add('on');setTimeout(function(){document.getElementById('pw-new').focus();},30);
+  document.getElementById('pw-ov').classList.add('on');setTimeout(function(){document.getElementById('pw-cur').focus();},30);
 }
 function closePwChange(){document.getElementById('pw-ov').classList.remove('on');}
 async function submitPwChange(){
-  var a=document.getElementById('pw-new').value,b=document.getElementById('pw-new2').value,er=document.getElementById('pw-err');
+  var cur=document.getElementById('pw-cur').value,a=document.getElementById('pw-new').value,b=document.getElementById('pw-new2').value,er=document.getElementById('pw-err');
   er.classList.remove('on');
+  if(!cur){er.textContent='현재 비밀번호를 입력해 주세요.';er.classList.add('on');return;}
+  if(a===cur){er.textContent='새 비밀번호가 현재 비밀번호와 같아요.';er.classList.add('on');return;}
   if(a.length<6){er.textContent='비밀번호는 6자 이상이어야 해요.';er.classList.add('on');return;}
   if(a!==b){er.textContent='비밀번호가 일치하지 않습니다.';er.classList.add('on');return;}
   if(!API.changePassword){er.textContent='지금은 바꿀 수 없어요. 로그아웃 후 비밀번호 찾기를 이용해 주세요.';er.classList.add('on');return;}
   setBusy('pw-btn',true);
-  try{await API.changePassword(a);closePwChange();toast('비밀번호를 바꿨어요');}
+  try{await API.changePassword(cur,a);closePwChange();toast('비밀번호를 바꿨어요');}
   catch(e){er.textContent=e.msg||'비밀번호를 바꾸지 못했어요.';er.classList.add('on');}
   finally{setBusy('pw-btn',false);}
 }

@@ -622,6 +622,7 @@ def me(user=Depends(current_user)):
 
 
 class PasswordIn(BaseModel):
+    current_password: str = ""
     password: str
 
 
@@ -632,6 +633,9 @@ def change_password(body: PasswordIn, request: Request, user=Depends(current_use
     if not 6 <= len(body.password) <= 72:
         raise err(400, "비밀번호는 6~72자로 정해 주세요.", "pw")
     with db() as con:
+        row = con.execute("select pw_hash from users where id = ?", (user["id"],)).fetchone()
+        if not row or not check_pw(body.current_password, row["pw_hash"]):
+            raise err(400, "현재 비밀번호가 맞지 않아요.", "pw")
         con.execute("update users set pw_hash = ? where id = ?", (hash_pw(body.password), user["id"]))
         con.execute("delete from sessions where user_id = ? and token_hash != ?", (user["id"], sha(user["token"])))
     return {"ok": True}
