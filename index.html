@@ -335,7 +335,18 @@
     .sw::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.25);}
     .sw.on{background:var(--brand);} .sw.on::after{left:21px;}
     .nf-top{display:flex;align-items:center;justify-content:space-between;margin:4px 2px 10px;}
-    .nf-top button{font-size:12.5px;color:var(--brand);font-weight:600;}
+    .nf-top button{font-size:12.5px;color:var(--brand);font-weight:600;display:inline-flex;align-items:center;gap:4px;}
+    .nf-acts{display:flex;gap:12px;align-items:center;} .nf-acts .ic{width:14px;height:14px;}
+    .nf-ic.nf-chat,.ns-ic.nf-chat{background:var(--info-soft);color:var(--info);}
+    .nf-ic.nf-like,.ns-ic.nf-like{background:var(--bad-soft);color:var(--bad);}
+    .nf-ic.nf-review,.ns-ic.nf-review{background:var(--warn-soft);color:var(--warn);}
+    .ns-push{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px;display:flex;flex-direction:column;gap:8px;}
+    .ns-push-t{font-size:14.5px;font-weight:700;display:flex;align-items:center;gap:6px;}
+    .ns-push-s{font-size:12.5px;color:var(--ink-2);line-height:1.55;}
+    .ns-btn{margin-top:4px;} .ns-link{font-size:12.5px;color:var(--brand);font-weight:600;text-decoration:underline;text-underline-offset:2px;align-self:flex-start;}
+    .ns-list{display:flex;flex-direction:column;gap:8px;}
+    .ns-row{align-items:center;} .ns-ic{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--brand-soft);color:var(--brand-soft-ink);}
+    .ns-ic .ic{width:17px;height:17px;}
     .nf-item{display:flex;gap:10px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px;margin-bottom:8px;cursor:pointer;}
     .nf-item.unread{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand-soft);}
     .nf-ic{width:36px;height:36px;border-radius:50%;background:var(--brand-soft);color:var(--brand-soft-ink);display:grid;place-items:center;flex:none;}
@@ -494,6 +505,12 @@
     .chat-nm{font-size:16px;font-weight:700;}
     .chat-sub{font-size:12px;color:var(--ink-2);}
     .chat-prof-hint{font-size:11px;color:var(--ink-3);margin-top:1px;}
+    .trade-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;background:var(--brand-soft);color:var(--brand-soft-ink);border-bottom:1px solid var(--line);flex-shrink:0;font-size:13px;}
+    .tb-t{display:flex;align-items:center;gap:6px;flex:1 1 180px;min-width:0;font-weight:600;line-height:1.4;}
+    .tb-t.tb-sub{font-weight:500;font-size:12.5px;}
+    .tb-btn{padding:7px 12px;border-radius:999px;background:var(--brand);color:var(--brand-ink);font-size:12.5px;font-weight:700;display:inline-flex;align-items:center;gap:4px;flex:none;}
+    .tb-link{font-size:12px;color:var(--brand-soft-ink);text-decoration:underline;text-underline-offset:2px;flex:none;}
+    .tb-done{font-size:12px;font-weight:700;color:var(--ok);flex:none;}
     .chat-leave-btn{background:var(--chip);color:var(--ink-2);padding:7px 12px;border-radius:999px;font-size:12.5px;font-weight:600;flex-shrink:0;}
     .chat-msgs{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px;}
     .msg{display:flex;flex-direction:column;}
@@ -1177,6 +1194,7 @@
     <button class="chat-leave-btn chat-report-btn" onclick="openReportFromChat()" title="이 사용자 신고">신고</button>
     <button class="chat-leave-btn" onclick="leaveChat()">나가기</button>
   </div>
+  <div class="trade-bar" id="trade-bar" hidden></div>
   <div class="chat-msgs" id="chat-msgs"></div>
   <div class="chat-ft">
     <button class="chat-tool" type="button" onclick="document.getElementById('chat-cam').click()" aria-label="카메라로 찍어 보내기" title="카메라"><i data-ic="camera"></i></button>
@@ -1210,6 +1228,11 @@
       <div class="menu-item-icon"><i data-ic="moon"></i></div>
       <div class="menu-item-label">다크 모드<small>화면을 어둡게 보여요</small></div>
       <span class="menu-onoff" id="theme-onoff">OFF</span><span class="sw" id="theme-sw"></span>
+    </div>
+    <div class="menu-item" onclick="closeMenu();openNotifSet()">
+      <div class="menu-item-icon"><i data-ic="bell"></i></div>
+      <div class="menu-item-label">알림 설정<small>채팅·유사도 매칭·관심 등록·매너 평가, 휴대폰 푸시</small></div>
+      <span class="menu-item-arr">›</span>
     </div>
     <div class="menu-item" onclick="closeMenu();openPolicy('privacy')">
       <div class="menu-item-icon"><i data-ic="shield"></i></div>
@@ -1252,6 +1275,17 @@
   <div class="ai-body" id="ai-body"></div>
 </div>
 
+<!-- 알림 설정 -->
+<div class="notif-scr" id="notifset-scr">
+  <div class="scr-brand" role="button" tabindex="0" title="홈으로" onclick="goHomeAll()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goHomeAll();}">
+    <img src="logo-centered.png" alt="수원대학교 로고"><span class="scr-brand-t">찾았대</span><span class="scr-brand-s">수원대학교</span>
+  </div>
+    <div class="chat-hd">
+    <button class="chat-back" onclick="closeNotifSet()">←</button>
+    <div style="flex:1"><div class="chat-nm">알림 설정</div></div>
+  </div>
+  <div class="mt-body" id="ns-body"></div>
+</div>
 <!-- 알림: 내 글과 비슷한 새 글 -->
 <div class="notif-scr" id="notif-scr">
   <div class="scr-brand" role="button" tabindex="0" title="홈으로" onclick="goHomeAll()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goHomeAll();}">
@@ -1708,6 +1742,7 @@ function makeSupabaseApi(sb){
       return {token:null,user:await myProfile()};
     },
     me:myProfile,
+    token:async function(){var s=(await sb.auth.getSession()).data.session;return s?s.access_token:null;},
     logout:function(){return sb.auth.signOut();},
     posts:function(){return rpc('list_posts',{p_univ:SCHOOL});},
     createPost:async function(b){
@@ -1951,6 +1986,7 @@ async function afterAuth(nickname){
 }
 
 async function doLogout(){
+  if(PUSH.sub){try{var ep=PUSH.sub.endpoint;await PUSH.sub.unsubscribe();PUSH.sub=null;fetch('api/push/unsubscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({endpoint:ep})});}catch(e){}}
   if(!DEMO){try{await API.logout();}catch(e){}}
   setToken(null);
   stopChatPoll();stopRoomPoll();stopWatch();stopPostPoll();
@@ -2288,13 +2324,14 @@ async function submitReview(){
   closeReview();
   toast('@'+R.to+' 님에게 매너 평가를 보냈어요');
   if(document.getElementById('det-ov').classList.contains('on'))openDet(p.id);
+  if(document.getElementById('chat-scr').classList.contains('on'))renderTradeBar();
 }
 
 
 // 내 채팅방 목록 (내가 글쓴이거나 문의한 사람인 방) → 채팅 목록 · 안 읽은 메시지 배지
 async function refreshRooms(){
   try{ST.roomList=await API.rooms();}catch(e){return;}
-  updateChatCnt();
+  updateChatCnt();detectChat(false);
   if(document.getElementById('chatlist-scr').classList.contains('on'))renderChatList();
 }
 // Supabase Realtime 이 있으면 새 메시지를 바로 받는다 (없으면 아래 주기 확인만)
@@ -2511,7 +2548,7 @@ function closeChatList(){
 function goHomeAll(){
   if(!ST.me){closePolicy();return;}   // 로그인 전(가입 화면에서 약관을 연 경우)은 약관만 닫는다
   if(document.getElementById('chat-scr').classList.contains('on'))closeChat();
-  ['chatlist-scr','profile-scr','support-scr','notif-scr','ai-scr','report-scr','policy-scr','menu-ov','det-ov','reg-ov']
+  ['chatlist-scr','profile-scr','support-scr','notif-scr','notifset-scr','ai-scr','report-scr','policy-scr','menu-ov','det-ov','reg-ov']
     .forEach(function(id){var el=document.getElementById(id);if(el)el.classList.remove('on');});
   document.querySelector('.fab-wrap').style.display='';
   goHome();
@@ -2827,6 +2864,7 @@ async function doChat(id){
 function openRoom(rid){
   var room=(ST.roomList||[]).find(function(r){return r.id===rid;});
   if(room)showRoom(room);
+  if(ST.notif){var ch=false;ST.notif.items.forEach(function(x){if(x.kind==='chat'&&x.room===rid&&!x.read){x.read=true;ch=true;}});if(ch){saveNotif();syncBell();}}
 }
 async function showRoom(room){
   var p=ST.posts.find(function(x){return x.id===room.post_id;});
@@ -2839,10 +2877,53 @@ async function showRoom(room){
   scr.dataset.rid=room.id;
   ST.rooms[room.id]={id:room.id,post_id:room.post_id,other:room.other,role:room.role,msgs:[],after:0,otherRead:0};
   renderChat(room.id,true);
+  renderTradeBar();
   scr.classList.add('on');
   stopChatPoll();
   await pollChat(true);
   _chatPoll=setInterval(function(){if(!document.hidden)pollChat(false);},API.watch?10000:CHAT_POLL_MS);
+}
+// ── 채팅방 거래 바: 상태 변경(거래 완료) → 상대를 거래 상대로 자동 지정 → 매너 평가 ──
+function curTrade(){
+  var R=ST.rooms[curRoomId()];if(!R)return null;
+  var p=ST.posts.find(function(x){return x.id===R.post_id;});
+  return p?{R:R,p:p}:null;
+}
+function renderTradeBar(){
+  var el=document.getElementById('trade-bar');if(!el)return;
+  var t=curTrade();if(!t){el.hidden=true;return;}
+  var R=t.R,p=t.p,owner=R.role==='owner',h='';
+  var other=R.other,revTo=pendingReviewTarget(p);
+  var withOther=owner?p.resolved_with===other:p.resolved_with===ST.me;
+  if(p.status==='active'){
+    if(owner){
+      h='<div class="tb-t">'+ic('handshake')+' <span>@'+esc(other)+' 님과 물건을 주고받았나요?</span></div>'
+        +'<button class="tb-btn" onclick="tradeDone()">거래 완료로 바꾸기</button>';
+    }else{
+      h='<div class="tb-t tb-sub">'+ic('handshake')+' <span>물건을 주고받으면 글쓴이가 거래 완료로 바꿔요. 그 뒤 서로 매너 평가를 남길 수 있어요.</span></div>';
+    }
+  }else{
+    var who=p.resolved_with?(p.resolved_with===ST.me?'나':'@'+p.resolved_with):'';
+    h='<div class="tb-t">'+ic('check')+' <span>거래 완료'+(who?' · '+esc(who)+(p.resolved_with===ST.me?'와':' 님과')+' 해결':'')+'</span></div>';
+    if(withOther&&revTo===other)h+='<button class="tb-btn" data-to="'+esc(other)+'" onclick="openReview('+p.id+',this.dataset.to)">'+ic('star')+' 매너 평가 남기기</button>';
+    else if(withOther&&hasReviewed(p.id,ST.me,other))h+='<span class="tb-done">평가 완료</span>';
+    if(owner)h+='<button class="tb-link" onclick="tradeUndo()">진행 중으로 되돌리기</button>';
+  }
+  el.innerHTML=h;el.hidden=false;
+}
+async function tradeDone(){
+  var t=curTrade();if(!t||t.R.role!=='owner')return;
+  if(!confirm('@'+t.R.other+' 님과 거래한 것으로 처리할까요? 글이 ‘해결됨’으로 바뀌어요.'))return;
+  try{replacePost(await API.setStatus(t.p.id,'resolved',t.R.other));}catch(e){toast(e.msg||'상태를 바꾸지 못했어요');return;}
+  render();renderTradeBar();
+  toast('거래 완료! @'+t.R.other+' 님에게 매너 평가를 남겨 주세요');
+  if(!hasReviewed(t.p.id,ST.me,t.R.other))openReview(t.p.id,t.R.other);
+}
+async function tradeUndo(){
+  var t=curTrade();if(!t||t.R.role!=='owner')return;
+  if(!confirm('이 글을 다시 ‘진행 중’으로 바꿀까요?'))return;
+  try{replacePost(await API.setStatus(t.p.id,'active'));}catch(e){toast(e.msg||'상태를 바꾸지 못했어요');return;}
+  render();renderTradeBar();toast('진행 중으로 바꿨어요');
 }
 // 열린 방의 새 메시지를 받아 붙이고 읽음 처리
 async function pollChat(first){
@@ -3491,6 +3572,7 @@ function loadScript(src){
 }
 
 // ── 초기화 ──
+swInit();
 (async function(){
   document.getElementById('su-dom').textContent='@'+SCHOOL_EMAIL_DOMAIN;
   document.getElementById('fg-dom').textContent='@'+SCHOOL_EMAIL_DOMAIN;
@@ -4093,13 +4175,83 @@ function renderAi(){
 // 앱을 닫아 둔 사이 올라온 글은 다시 열 때 마지막으로 본 글 번호 이후 글을 검사해 알린다. (서버 푸시는 없음)
 var _postPoll=null,_refreshing=false,_mtType='lost';
 function notifKey(){return 'cjd2_notif_'+(ST.me||'');}
-function loadNotif(){try{var j=JSON.parse(localStorage.getItem(notifKey())||'null');if(j&&Array.isArray(j.items)){j.mute=j.mute||{};return j;}}catch(e){}return {items:[],lastMax:null,alert:true,mute:{}};}
+function loadNotif(){
+  var d={items:[],lastMax:null,alert:true,mute:{},prefs:{chat:true,like:true,review:true},chatSeen:{},seenLikes:null,seenReviews:null};
+  try{var j=JSON.parse(localStorage.getItem(notifKey())||'null');if(j&&Array.isArray(j.items)){Object.keys(d).forEach(function(k){if(j[k]===undefined)j[k]=d[k];});return j;}}catch(e){}
+  return d;
+}
+// 알림 종류: match(유사도 매칭) · chat(1:1 채팅) · like(관심 등록) · review(매너 평가)
+var NOTIF_KINDS=[['chat','1:1 채팅','새 메시지가 오면 알려 드려요','message-circle'],
+                 ['match','유사도 매칭','내 글과 비슷한 글이 올라오면 알려 드려요','search'],
+                 ['like','관심 등록','누군가 내 글에 관심(하트)을 누르면 알려 드려요','heart'],
+                 ['review','매너 평가','거래 상대가 나에게 매너 평가를 남기면 알려 드려요','star']];
+function notifOn(kind){if(!ST.notif)return true;return kind==='match'?ST.notif.alert!==false:(ST.notif.prefs||{})[kind]!==false;}
+function setNotifOn(kind,on){
+  if(!ST.notif)ST.notif=loadNotif();
+  if(kind==='match')ST.notif.alert=on;else ST.notif.prefs[kind]=on;
+  saveNotif();syncPushPrefs();
+}
+// 알림 하나 추가 (같은 id 는 한 번만). quiet=앱을 열 때 몰아서 찾은 경우(토스트 없음)
+function addNotif(item,quiet){
+  if(!ST.notif||!notifOn(item.kind))return false;
+  if(ST.notif.items.some(function(x){return x.id===item.id;}))return false;
+  item.at=item.at||new Date().toISOString();item.read=false;
+  ST.notif.items.unshift(item);if(ST.notif.items.length>60)ST.notif.items.length=60;
+  saveNotif();syncBell();
+  if(!quiet)toast(notifText(item,true));
+  if(document.getElementById('notif-scr').classList.contains('on'))renderNotif();
+  return true;
+}
+function notifText(x,plain){
+  var b=function(t){return plain?t:'<b>'+esc(t)+'</b>';};
+  if(x.kind==='chat')return '@'+(plain?x.from:esc(x.from))+' 님: '+(plain?x.text:esc(x.text));
+  if(x.kind==='like')return '@'+(plain?x.from:esc(x.from))+' 님이 내 글 '+b(x.title)+'에 관심을 표시했어요';
+  if(x.kind==='review')return '@'+(plain?x.from:esc(x.from))+' 님이 매너 평가를 남겼어요'+(x.tags?': '+(plain?x.tags:esc(x.tags)):'');
+  return '내 '+(x.mineType==='lost'?'분실물':'습득물')+' '+b(x.mineTitle)+'과 비슷한 '+(x.mineType==='lost'?'습득물':'분실 글')+'이 올라왔어요: '+b(x.targetTitle);
+}
+// 새 채팅 메시지 → 알림 (그 방을 보고 있으면 제외)
+function detectChat(quiet){
+  if(!ST.notif)return;
+  var open=document.getElementById('chat-scr').classList.contains('on')?curRoomId():0;
+  (ST.roomList||[]).forEach(function(r){
+    if(!r.unread||!r.last||r.last.from===ST.me||r.id===open)return;
+    if((ST.notif.chatSeen[r.id]||0)>=r.last.id)return;
+    ST.notif.chatSeen[r.id]=r.last.id;
+    addNotif({id:'chat_'+r.last.id,kind:'chat',room:r.id,from:r.other,text:r.last.text||'사진을 보냈어요'},quiet);
+  });
+  saveNotif();
+}
+// 내 글에 새 관심(하트) → 알림. 처음에는 기준만 잡는다
+function detectLikes(list,quiet){
+  if(!ST.notif)return;
+  var first=!ST.notif.seenLikes;if(first)ST.notif.seenLikes={};
+  list.forEach(function(p){
+    if(p.author!==ST.me)return;
+    var now=(p.likes||[]).filter(function(n){return n&&n!==ST.me;}),seen=ST.notif.seenLikes[p.id]||[];
+    if(!first)now.forEach(function(n){if(seen.indexOf(n)<0)addNotif({id:'like_'+p.id+'_'+n,kind:'like',post:p.id,title:p.title,from:n},quiet);});
+    ST.notif.seenLikes[p.id]=now;
+  });
+  saveNotif();
+}
+// 나에게 온 새 매너 평가 → 알림
+function detectReviews(quiet){
+  if(!ST.notif)return;
+  var mine=(ST.reviews||[]).filter(function(r){return r.to_user===ST.me;});
+  var key=function(r){return String(r.id||(r.from_user+':'+r.post_id));};
+  if(!ST.notif.seenReviews){ST.notif.seenReviews=mine.map(key);saveNotif();return;}
+  mine.forEach(function(r){
+    var k=key(r);if(ST.notif.seenReviews.indexOf(k)>-1)return;
+    ST.notif.seenReviews.push(k);
+    addNotif({id:'review_'+k,kind:'review',from:r.from_user,post:r.post_id,tags:(r.good_tags||[]).slice(0,2).join(', ')},quiet);
+  });
+  saveNotif();
+}
 function postAlertOn(id){return !(ST.notif&&ST.notif.mute&&ST.notif.mute[id]);}
 // 글별 알림 켜기/끄기. 켤 때 전체 알림이 꺼져 있으면 함께 켠다(이 글만큼은 알려 달라는 뜻이므로)
 function setPostAlert(id,on){
   if(!ST.notif)ST.notif=loadNotif();
   if(on){delete ST.notif.mute[id];if(ST.notif.alert===false)ST.notif.alert=true;}else ST.notif.mute[id]=true;
-  saveNotif();
+  saveNotif();syncPushPrefs();
 }
 function applyPostAlertChoice(np,on){
   if(!np||np.id==null)return;
@@ -4123,7 +4275,10 @@ function initNotif(){
   var maxId=ST.posts.reduce(function(m,p){return Math.max(m,+p.id||0);},0);
   if(ST.notif.lastMax==null){ST.notif.lastMax=maxId;saveNotif();}          // 처음 쓸 때는 기존 글로 알림을 쏟지 않는다
   else checkNewMatches(ST.posts.filter(function(p){return +p.id>ST.notif.lastMax;}),true);
+  detectChat(true);detectLikes(ST.posts,true);detectReviews(true);
   syncBell();startPostPoll();
+  syncPushSub();
+  if(location.hash&&location.hash.length>1){var h=location.hash;try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}handleDeepLink(h);}
 }
 // 새로 올라온 글(fresh) 중 내 진행 중 글과 비슷한 것을 찾아 알림을 만든다. quiet=앱을 열 때 몰아서 검사한 경우
 function checkNewMatches(fresh,quiet){
@@ -4136,7 +4291,8 @@ function checkNewMatches(fresh,quiet){
       if(m.type===p.type)return;
       if(ST.notif.items.some(function(x){return x.mine===m.id&&x.target===p.id;}))return;
       var r=aimScore(m,p);if(!r.ok)return;
-      last={id:Date.now()+'_'+p.id+'_'+m.id,mine:m.id,mineTitle:m.title,mineType:m.type,target:p.id,targetTitle:p.title,score:r.total,at:new Date().toISOString(),read:false};
+      if(!notifOn('match'))return;
+      last={id:Date.now()+'_'+p.id+'_'+m.id,kind:'match',mine:m.id,mineTitle:m.title,mineType:m.type,target:p.id,targetTitle:p.title,score:r.total,at:new Date().toISOString(),read:false};
       ST.notif.items.unshift(last);made++;
     });
   });
@@ -4158,10 +4314,14 @@ async function refreshPosts(){
     var changed=fresh.length>0||list.length!==ST.posts.length||list.some(function(p,i){var o=ST.posts[i];return !o||o.id!==p.id||o.status!==p.status;});
     if(changed){ST.posts=list;fixSampleCoords();if(!document.getElementById('det-ov').classList.contains('on'))render();}
     if(fresh.length)checkNewMatches(fresh,false);
+    detectLikes(list,false);
+    if(!changed&&list.some(function(p){var o=ST.posts.find(function(x){return x.id===p.id;});return o&&(o.likes||[]).length!==(p.likes||[]).length;})){ST.posts=list;fixSampleCoords();if(!document.getElementById('det-ov').classList.contains('on'))render();}
+    await loadReviews();detectReviews(false);
+    if(document.getElementById('chat-scr').classList.contains('on'))renderTradeBar();
     if(changed&&ST.view==='match')renderMatch();
   }catch(e){}finally{_refreshing=false;}
 }
-function startPostPoll(){stopPostPoll();_postPoll=setInterval(function(){if(ST.me&&!document.hidden)refreshPosts();},45000);}
+function startPostPoll(){stopPostPoll();_postPoll=setInterval(function(){if(ST.me&&!document.hidden)refreshPosts();},30000);}
 function stopPostPoll(){if(_postPoll){clearInterval(_postPoll);_postPoll=null;}}
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&ST.me&&ST.notif)refreshPosts();});
 
@@ -4206,7 +4366,7 @@ function searchMatch(){
 }
 function toggleNotifAlert(){
   if(!ST.notif)ST.notif=loadNotif();
-  ST.notif.alert=ST.notif.alert===false;saveNotif();
+  ST.notif.alert=ST.notif.alert===false;saveNotif();syncPushPrefs();
   var sw=document.getElementById('mt-sw');if(sw){sw.classList.toggle('on',ST.notif.alert);sw.setAttribute('aria-checked',String(ST.notif.alert));}
   toast(ST.notif.alert?'비슷한 글이 올라오면 알려 드릴게요':'알림을 꺼 두었어요');
 }
@@ -4225,22 +4385,150 @@ function closeNotif(){
 }
 function renderNotif(){
   var items=ST.notif?ST.notif.items:[],el=document.getElementById('nf-body'),h='';
-  h+='<div class="nf-top"><div class="sp-h" style="margin:0">비슷한 글 알림 <span class="n">안 읽음 '+unreadNotif()+'</span></div>'+(items.length?'<button onclick="readAllNotif()">모두 읽음</button>':'')+'</div>';
+  h+='<div class="nf-top"><div class="sp-h" style="margin:0">알림 <span class="n">안 읽음 '+unreadNotif()+'</span></div>'
+    +'<div class="nf-acts">'+(items.length?'<button onclick="readAllNotif()">모두 읽음</button>':'')+'<button onclick="openNotifSet()">'+ic('menu')+' 설정</button></div></div>';
   if(!items.length){
-    h+='<div class="ai-empty">'+ic('bell')+'<div class="ai-empty-t">아직 알림이 없어요</div><div class="ai-empty-s">내 진행 중 글과 비슷한 글이 새로 올라오면 여기에 쌓여요.<br>글이 없다면 먼저 분실물이나 습득물을 등록해 주세요.</div></div>';
+    h+='<div class="ai-empty">'+ic('bell')+'<div class="ai-empty-t">아직 알림이 없어요</div><div class="ai-empty-s">새 채팅, 내 글과 비슷한 글, 관심 등록, 매너 평가가 오면 여기에 쌓여요.<br>받을 알림은 오른쪽 위 설정에서 고를 수 있어요.</div></div>';
   }else items.forEach(function(x){
-    var gone=!ST.posts.some(function(p){return p.id===x.target;});
-    h+='<div class="nf-item'+(x.read?'':' unread')+'" onclick="openNotifItem(\''+esc(x.id)+'\')"><div class="nf-ic">'+ic('search')+'</div><div class="nf-b">'
-      +'<div class="nf-t">내 '+(x.mineType==='lost'?'분실물':'습득물')+' <b>'+esc(x.mineTitle)+'</b>과 비슷한 '+(x.mineType==='lost'?'습득물':'분실 글')+'이 올라왔어요: <b>'+esc(x.targetTitle)+'</b></div>'
-      +'<div class="nf-m"><span>유사도 '+x.score+'</span><span>'+fdt(x.at)+'</span>'+(gone?'<span>지금은 볼 수 없는 글</span>':'')+'</div></div></div>';
+    var k=x.kind||'match',icn={chat:'message-circle',like:'heart',review:'star',match:'search'}[k]||'bell';
+    var gone=(k==='match'&&!ST.posts.some(function(p){return p.id===x.target;}))||(k==='like'&&!ST.posts.some(function(p){return p.id===x.post;}));
+    var lbl={chat:'1:1 채팅',like:'관심 등록',review:'매너 평가',match:'유사도 매칭'}[k];
+    h+='<div class="nf-item'+(x.read?'':' unread')+'" onclick="openNotifItem(\''+esc(x.id)+'\')"><div class="nf-ic nf-'+k+'">'+ic(icn)+'</div><div class="nf-b">'
+      +'<div class="nf-t">'+notifText(x,false)+'</div>'
+      +'<div class="nf-m"><span>'+lbl+'</span>'+(k==='match'?'<span>유사도 '+x.score+'</span>':'')+'<span>'+fdt(x.at)+'</span>'+(gone?'<span>지금은 볼 수 없는 글</span>':'')+'</div></div></div>';
   });
   el.innerHTML=h;
 }
-function openNotifItem(id){
+async function openNotifItem(id){
   var x=(ST.notif?ST.notif.items:[]).find(function(n){return n.id===id;});if(!x)return;
   x.read=true;saveNotif();syncBell();renderNotif();
-  if(ST.posts.some(function(p){return p.id===x.target;}))openDet(x.target);
+  var k=x.kind||'match';
+  if(k==='chat'){
+    if(!(ST.roomList||[]).some(function(r){return r.id===x.room;}))await refreshRooms();
+    if((ST.roomList||[]).some(function(r){return r.id===x.room;})){closeNotif();openRoom(x.room);}else toast('채팅방을 찾을 수 없어요');
+    return;
+  }
+  if(k==='review'){closeNotif();openProfile(ST.me);return;}
+  var pid=k==='like'?x.post:x.target;
+  if(ST.posts.some(function(p){return p.id===pid;}))openDet(pid);
   else toast('이 글은 삭제되었거나 더 볼 수 없어요');
+}
+// 푸시 알림·주소의 #chat=번호 / #post=번호 / #notif 로 바로 이동
+async function handleDeepLink(h){
+  if(!ST.me)return;
+  var m;
+  if((m=/#chat=(\d+)/.exec(h))){await refreshRooms();var rid=+m[1];if((ST.roomList||[]).some(function(r){return r.id===rid;}))openRoom(rid);return;}
+  if((m=/#post=(\d+)/.exec(h))){await refreshPosts();var pid=+m[1];if(ST.posts.some(function(p){return p.id===pid;}))openDet(pid);return;}
+  if(/#notif/.test(h)){await refreshRooms();openNotif();}
+}
+
+// ── 알림 설정 화면 ──
+function openNotifSet(){
+  renderNotifSet();
+  document.getElementById('notifset-scr').classList.add('on');
+  document.querySelector('.fab-wrap').style.display='none';
+}
+function closeNotifSet(){
+  document.getElementById('notifset-scr').classList.remove('on');
+  var busy=['chat-scr','chatlist-scr','profile-scr','support-scr','notif-scr'].some(function(id){return document.getElementById(id).classList.contains('on');});
+  if(!busy)document.querySelector('.fab-wrap').style.display='';
+  if(document.getElementById('notif-scr').classList.contains('on'))renderNotif();
+}
+function renderNotifSet(){
+  if(!ST.notif)ST.notif=loadNotif();
+  var st=pushStatus(),h='';
+  h+='<div class="sp-h" style="margin-top:0">휴대폰·컴퓨터 푸시 알림</div>'
+    +'<div class="ns-push"><div class="ns-push-t">'+ic('bell')+' '+st.label+'</div><div class="ns-push-s">'+st.desc+'</div>'
+    +(st.action?'<button class="sp-submit ns-btn" id="ns-push-btn" onclick="'+st.action+'()">'+st.button+'</button>':'')
+    +(st.on?'<button class="ns-link" onclick="testPush()">테스트 알림 보내기</button>':'')+'</div>';
+  h+='<div class="sp-h">받을 알림</div><div class="ns-list">';
+  NOTIF_KINDS.forEach(function(k){
+    var on=notifOn(k[0]);
+    h+='<div class="mt-toggle ns-row" role="switch" aria-checked="'+on+'" onclick="toggleNotifKind(\''+k[0]+'\')"><span class="ns-ic nf-'+k[0]+'">'+ic(k[3])+'</span>'
+      +'<div style="flex:1;min-width:0">'+k[1]+'<small>'+k[2]+'</small></div><span class="menu-onoff">'+(on?'ON':'OFF')+'</span><span class="sw'+(on?' on':'')+'"></span></div>';
+  });
+  h+='</div><div class="ai-foot">설정은 앱 안 알림(종 모양)과 푸시 알림에 함께 적용돼요. 유사도 매칭은 매칭 탭에서 글마다 따로 끌 수도 있어요.</div>';
+  document.getElementById('ns-body').innerHTML=h;
+}
+function toggleNotifKind(kind){
+  var on=!notifOn(kind);setNotifOn(kind,on);renderNotifSet();
+  toast(NOTIF_KINDS.filter(function(k){return k[0]===kind;})[0][1]+' 알림을 '+(on?'켰어요':'껐어요'));
+  if(kind==='match'){var sw=document.getElementById('mt-sw');if(sw){sw.classList.toggle('on',on);sw.setAttribute('aria-checked',String(on));}}
+}
+
+// ── 웹 푸시 (서비스 워커 + 서버 /api/push/*) ──
+var PUSH={reg:null,sub:null,busy:false};
+function pushSupported(){return ('serviceWorker' in navigator)&&('PushManager' in window)&&('Notification' in window);}
+function pushUsable(){return pushSupported()&&!DEMO&&USE_SUPABASE&&API&&!!API.token;}
+function isIOS(){return /iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);}
+function isStandalone(){return (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;}
+function pushStatus(){
+  if(DEMO||!USE_SUPABASE)return {label:'이 모드에서는 쓸 수 없어요',desc:'푸시 알림은 실제 서비스(로그인한 상태)에서만 동작해요. 앱 안 알림은 그대로 받을 수 있어요.'};
+  if(!pushSupported()){
+    if(isIOS()&&!isStandalone())return {label:'홈 화면에 추가하면 받을 수 있어요',desc:'아이폰은 Safari에서 공유 버튼 › 홈 화면에 추가를 한 뒤, 홈 화면의 찾았대 아이콘으로 열어야 푸시 알림을 켤 수 있어요(iOS 16.4 이상).'};
+    return {label:'이 브라우저는 푸시 알림을 지원하지 않아요',desc:'크롬·엣지·삼성 인터넷·사파리(최신)에서 열어 주세요.'};
+  }
+  if(Notification.permission==='denied')return {label:'알림이 차단되어 있어요',desc:'브라우저 주소창 왼쪽 자물쇠(사이트 설정)에서 알림을 ‘허용’으로 바꾼 뒤 다시 켜 주세요.'};
+  if(PUSH.sub)return {on:true,label:'이 기기에서 받는 중',desc:'앱을 꺼 둬도 아래에서 켠 알림이 이 기기로 와요.',action:'disablePush',button:'이 기기 푸시 끄기'};
+  return {label:'꺼져 있어요',desc:'켜면 앱을 닫아도 새 채팅·비슷한 글·관심 등록·매너 평가를 휴대폰·컴퓨터 알림으로 받아요.',action:'enablePush',button:'이 기기에서 푸시 알림 받기'};
+}
+function b64ToBytes(b){b=b.replace(/-/g,'+').replace(/_/g,'/');while(b.length%4)b+='=';var r=atob(b),a=new Uint8Array(r.length);for(var i=0;i<r.length;i++)a[i]=r.charCodeAt(i);return a;}
+async function pushPost(path,body,auth){
+  var h={'Content-Type':'application/json'};
+  if(auth){var t=await API.token();if(!t)throw {msg:'로그인이 필요해요'};h.Authorization='Bearer '+t;}
+  var r=await fetch('api/push/'+path,{method:'POST',headers:h,body:JSON.stringify(body||{})});
+  var j={};try{j=await r.json();}catch(e){}
+  if(!r.ok)throw {msg:(j&&j.detail)||'푸시 설정을 저장하지 못했어요'};
+  return j;
+}
+function pushPrefs(){return {chat:notifOn('chat'),match:notifOn('match'),like:notifOn('like'),review:notifOn('review'),muted:Object.keys((ST.notif&&ST.notif.mute)||{}).map(Number)};}
+async function swInit(){
+  if(!('serviceWorker' in navigator)||location.protocol!=='https:')return;
+  try{
+    PUSH.reg=await navigator.serviceWorker.register('sw.js');
+    if(PUSH.reg.pushManager)PUSH.sub=await PUSH.reg.pushManager.getSubscription();
+  }catch(e){console.warn('sw',e);}
+  navigator.serviceWorker.addEventListener('message',function(ev){
+    var d=ev.data||{};
+    if(d.type==='push'){refreshRooms();refreshPosts();}
+    if(d.type==='open'&&d.url){var i=d.url.indexOf('#');if(i>-1)handleDeepLink(d.url.slice(i));}
+  });
+}
+async function enablePush(){
+  if(PUSH.busy)return;PUSH.busy=true;
+  try{
+    if(!pushUsable()){toast(pushStatus().label);return;}
+    var perm=await Notification.requestPermission();
+    if(perm!=='granted'){toast('알림 권한이 허용되지 않았어요');renderNotifSet();return;}
+    if(!PUSH.reg)PUSH.reg=await navigator.serviceWorker.register('sw.js');
+    await navigator.serviceWorker.ready;
+    var k=await (await fetch('api/push/key')).json();
+    if(!k.enabled||!k.key){toast('서버에서 푸시 알림을 아직 쓸 수 없어요');return;}
+    PUSH.sub=await PUSH.reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64ToBytes(k.key)});
+    await pushPost('subscribe',{subscription:PUSH.sub.toJSON(),prefs:pushPrefs()},true);
+    toast('이 기기에서 푸시 알림을 받아요');
+  }catch(e){toast(e&&e.msg?e.msg:'푸시 알림을 켜지 못했어요');console.warn(e);}
+  finally{PUSH.busy=false;if(document.getElementById('notifset-scr').classList.contains('on'))renderNotifSet();}
+}
+async function disablePush(){
+  try{
+    if(PUSH.sub){var ep=PUSH.sub.endpoint;await PUSH.sub.unsubscribe();PUSH.sub=null;await pushPost('unsubscribe',{endpoint:ep},false);}
+    toast('이 기기 푸시 알림을 껐어요');
+  }catch(e){toast('푸시 알림을 끄지 못했어요');}
+  renderNotifSet();
+}
+async function testPush(){
+  try{var r=await pushPost('test',{},true);toast(r.sent?'테스트 알림을 보냈어요. 잠시 뒤 알림이 와요':'보낼 기기를 찾지 못했어요. 푸시를 다시 켜 주세요');}
+  catch(e){toast(e.msg||'테스트 알림을 보내지 못했어요');}
+}
+// 로그인할 때마다 이 기기 구독을 지금 계정에 다시 묶는다
+async function syncPushSub(){
+  if(!PUSH.sub||!pushUsable())return;
+  try{await pushPost('subscribe',{subscription:PUSH.sub.toJSON(),prefs:pushPrefs()},true);}catch(e){}
+}
+async function syncPushPrefs(){
+  if(!PUSH.sub||!pushUsable())return;
+  try{await pushPost('prefs',{prefs:pushPrefs()},true);}catch(e){}
 }
 function readAllNotif(){if(!ST.notif)return;ST.notif.items.forEach(function(x){x.read=true;});saveNotif();syncBell();renderNotif();}
 // 데모 전용: 글을 등록하면 20초 뒤 '다른 사람'이 비슷한 반대 유형 글을 올린 것처럼 꾸며 알림 흐름을 보여 준다

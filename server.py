@@ -41,6 +41,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from transformers import CLIPModel, CLIPProcessor
 
 import backend
+import push
 
 BASE = Path(__file__).resolve().parent
 STATIC_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico", ".webmanifest"}  # 앱이 쓰는 이미지·아이콘·매니페스트만 내보낸다
@@ -100,6 +101,7 @@ async def lifespan(app):
         tf = tf / tf.norm(dim=-1, keepdim=True)
     state.update(model=model, proc=proc, tf=tf, dev=dev, dtype=dtype)
     backend.init_db()  # SQLite 테이블 준비 + 처음 한 번 샘플 데이터
+    push.start()  # 웹 푸시 알림 확인 스레드 (Supabase 서비스 키·VAPID 키가 있을 때만)
     yield
     state.clear()
 
@@ -180,7 +182,7 @@ def index():
 @app.get("/api/health")
 def health():
     return {"ok": bool(state), "device": state.get("dev"), "model": MODEL_ID, "workers_ai": cf_enabled(), "mail": backend.mail_provider(),
-            "guards": dict(guards), "cf_today": cf_day["n"], "cf_daily_cap": CF_DAILY_CAP, "embed_today": emb_day["n"], "embed_model": EMB_MODEL,
+            "guards": dict(guards), "push": {"enabled": push.enabled(), **push.stats}, "cf_today": cf_day["n"], "cf_daily_cap": CF_DAILY_CAP, "embed_today": emb_day["n"], "embed_model": EMB_MODEL,
             "allowed_hosts": sorted(ALLOWED_HOSTS), "app_prefix": APP_PREFIX}
 
 
@@ -499,6 +501,13 @@ def match_images(request: Request, payload: dict = Body(...)):
 
 
 app.include_router(backend.router)  # 맨 아래 정적 파일 라우트보다 먼저 등록돼야 함
+app.include_router(push.router)
+
+
+@app.get("/sw.js")
+def service_worker():
+    """푸시 알림용 서비스 워커. 앱과 같은 경로(/아이디/)에서 제공해야 그 범위의 페이지를 맡는다."""
+    return FileResponse(BASE / "sw.js", media_type="application/javascript", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/{path:path}")
