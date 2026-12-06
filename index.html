@@ -2603,7 +2603,6 @@ function renderSettings(){
     +row('알림 설정','closeMenu();openNotifSet()',(ST.notif?NOTIF_KINDS.filter(function(k){return notifOn(k[0]);}).length+'/4 켜짐':null))
     +row('앱 데이터 정리','clearAppData()','알림 기록·보기 설정')+'</div>';
   h+='<div class="set-sec"><div class="set-h">이용 안내</div>'
-    +'<div class="set-row static"><span class="lbl">앱 버전</span><span class="val">'+APP_VERSION+'</span></div>'
     +row('문의하기<span class="menu-dot" id="menu-dot"></span>','closeMenu();openSupport()','고객센터')
     +row('서비스 이용약관',"closeMenu();openPolicy('terms')")
     +row('개인정보 처리방침',"closeMenu();openPolicy('privacy')")
