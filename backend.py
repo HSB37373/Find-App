@@ -451,7 +451,8 @@ class EmailIn(BaseModel):
 
 
 class LoginIn(BaseModel):
-    student_id: str
+    student_id: str = ""
+    email: str = ""      # 학번 대신 학교 이메일로 로그인할 때
     password: str
 
 
@@ -597,13 +598,17 @@ def reset_password(body: ResetIn, request: Request):
 
 @router.post("/api/auth/login")
 def login(body: LoginIn, request: Request):
-    sid = body.student_id.strip()
+    sid, email = body.student_id.strip(), body.email.strip().lower()
+    key = sid or email
     limit("login:" + client_ip(request), 30, 300)
-    limit("login-sid:" + sid, 10, 600, "로그인 시도가 너무 많아요. 10분 뒤에 다시 시도해 주세요.")
+    limit("login-sid:" + key, 10, 600, "로그인 시도가 너무 많아요. 10분 뒤에 다시 시도해 주세요.")
     with db() as con:
-        u = con.execute("select id, nickname, pw_hash from users where student_id = ? and is_sample = 0", (sid,)).fetchone()
+        if email:   # 학번 대신 학교 이메일로 로그인
+            u = con.execute("select id, nickname, pw_hash from users where email = ? and is_sample = 0", (email,)).fetchone()
+        else:
+            u = con.execute("select id, nickname, pw_hash from users where student_id = ? and is_sample = 0", (sid,)).fetchone()
         if not check_pw(body.password, u["pw_hash"] if u else _DUMMY_HASH) or not u:
-            raise err(401, "학번 또는 비밀번호가 올바르지 않습니다.")
+            raise err(401, "학번(이메일) 또는 비밀번호가 올바르지 않습니다.")
         token = new_session(con, u["id"])
     return {"token": token, "user": {"id": u["id"], "nickname": u["nickname"]}}
 

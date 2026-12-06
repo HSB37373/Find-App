@@ -815,16 +815,16 @@
       <!-- 로그인 -->
       <div id="auth-login">
         <div class="afg">
-          <div class="afl">학번</div>
-          <input class="afi" id="li-id" type="text" inputmode="numeric" autocomplete="username"
-                 placeholder="학번을 입력하세요" maxlength="12"
-                 oninput="this.value=this.value.replace(/[^0-9]/g,'')">
+          <div class="afl">학번 또는 학교 이메일</div>
+          <input class="afi" id="li-id" type="text" autocomplete="username" autocapitalize="off" spellcheck="false"
+                 placeholder="학번 또는 이메일 (@suwon.ac.kr 생략 가능)" maxlength="80"
+                 oninput="this.value=this.value.replace(/\s/g,'')">
         </div>
         <div class="afg">
           <div class="afl">비밀번호</div>
           <input class="afi" id="li-pw" type="password" placeholder="비밀번호" autocomplete="current-password"
                  onkeydown="if(event.key==='Enter')doLogin()">
-          <div class="auth-err" id="li-err">학번 또는 비밀번호가 올바르지 않습니다.</div>
+          <div class="auth-err" id="li-err">학번(이메일) 또는 비밀번호가 올바르지 않습니다.</div>
         </div>
         <button class="auth-btn" id="li-btn" onclick="doLogin()">로그인</button>
         <div class="auth-sw" onclick="switchAuthTab('forgot')">비밀번호를 잊으셨나요? <span>비밀번호 찾기</span></div>
@@ -1770,8 +1770,8 @@ function makeSupabaseApi(sb){
       sb.auth.onAuthStateChange(function(ev,sess){if(ev==='PASSWORD_RECOVERY'&&sess){_recovery=true;cb(sess.user&&sess.user.email||'');}});
     },
     login:async function(b){
-      var bad={status:401,msg:'학번 또는 비밀번호가 올바르지 않습니다.'};
-      var email=await rpc('login_email',{sid:b.student_id});
+      var bad={status:401,msg:'학번(이메일) 또는 비밀번호가 올바르지 않습니다.'};
+      var email=b.email||await rpc('login_email',{sid:b.student_id});
       if(!email)throw bad;
       var r=await sb.auth.signInWithPassword({email:email,password:b.password});
       if(r.error)throw r.error.code==='invalid_credentials'?bad:authFail(r.error);
@@ -1885,12 +1885,25 @@ function showSignupErr(e){
 async function doLogin(){
   clearAuthErr();
   if(demoAuth())return;
-  var sid=document.getElementById('li-id').value.trim();
+  var id=document.getElementById('li-id').value.trim().toLowerCase();
   var pw=document.getElementById('li-pw').value;
-  if(!SID_RE.test(sid)||!pw){authErr('li-err','학번과 비밀번호를 입력해 주세요.');return;}
+  // 숫자만 → 학번, 그 밖 → 학교 이메일 (@ 뒤를 생략하면 학교 도메인을 붙인다)
+  var cred=SID_RE.test(id)?{student_id:id}:null;
+  if(!cred){
+    var local=id.replace(/@.*$/,''),dom=id.indexOf('@')>-1?id.slice(id.indexOf('@')+1):SCHOOL_EMAIL_DOMAIN;
+    if(local&&/^[a-z0-9._%+-]+$/.test(local)&&dom===SCHOOL_EMAIL_DOMAIN)cred={email:local+'@'+SCHOOL_EMAIL_DOMAIN};
+    else if(id.indexOf('@')>-1&&dom!==SCHOOL_EMAIL_DOMAIN){authErr('li-err','학교 이메일(@'+SCHOOL_EMAIL_DOMAIN+')로 로그인해 주세요.');return;}
+  }
+  if(!cred||!pw){authErr('li-err','학번(또는 학교 이메일)과 비밀번호를 입력해 주세요.');return;}
+  cred.password=pw;
   setBusy('li-btn',true);
   try{
-    var r=await API.login({student_id:sid,password:pw});
+    var r;
+    try{r=await API.login(cred);}
+    catch(e1){   // 숫자로 된 이메일 아이디일 수도 있으니 학번으로 안 되면 이메일로 한 번 더
+      if(cred.student_id&&e1&&e1.status===401)r=await API.login({email:cred.student_id+'@'+SCHOOL_EMAIL_DOMAIN,password:pw});
+      else throw e1;
+    }
     setToken(r.token);
     afterAuth(r.user.nickname);
   }catch(e){authErr('li-err',e.msg);}
