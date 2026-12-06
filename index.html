@@ -759,9 +759,9 @@
     .av-links .av-dot{color:var(--ink-3);cursor:default;margin:0 6px;}
     .av-note{text-align:center;margin-top:10px;font-size:12px;color:var(--ink-3);}
     .av-dev{margin-top:12px;padding:8px 10px;border-radius:8px;background:var(--warn-soft);color:var(--warn);font-size:12.5px;font-weight:600;text-align:center;}
-    /* 카카오 로드뷰 상자(실시간 표시만, 이미지는 저장하지 않음) */
+    /* 거리뷰 상자: 네이버 거리뷰 → 없으면 카카오 로드뷰 (실시간 표시만, 이미지는 저장하지 않음) */
     .rv-box{position:relative;border-radius:12px;overflow:hidden;aspect-ratio:16/9;background:var(--chip);margin:10px 0 0;}
-    .rv-box .rv{position:absolute;inset:0;z-index:1;}
+    .rv-box .rv{position:absolute!important;inset:0;width:100%;height:100%;z-index:1;}  /* 네이버 거리뷰가 position 을 덮어써도 크기 유지 */
     .rv-cap{position:absolute;left:8px;bottom:8px;z-index:2;font-size:11px;padding:3px 8px;border-radius:999px;background:rgba(21,33,29,.72);color:#fff;max-width:calc(100% - 16px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
     .rv-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--ink-3);font-size:12.5px;text-align:center;padding:0 16px;}
     .rv-empty .ic{width:26px;height:26px;stroke-width:1.5;}
@@ -1175,7 +1175,7 @@
           <div class="fl">주소 <span style="font-size:11px;font-weight:400;color:var(--sub)">(핀을 찍거나 검색하면 자동 입력 · 고칠 수 있어요)</span></div>
           <input class="fi" id="map-addr" type="text" maxlength="80" placeholder="지도를 눌러 핀을 찍어 주세요" autocomplete="off">
           <div class="map-addr-label" id="map-addr-label"></div>
-          <div class="rv-title" id="reg-rv-title" hidden><i data-ic="building-2"></i> 핀 위치의 거리 모습 <small>카카오 로드뷰 · 건물이 맞는지 확인해 보세요</small></div>
+          <div class="rv-title" id="reg-rv-title" hidden><i data-ic="building-2"></i> 핀 위치의 거리 모습 <small>거리뷰 · 건물이 맞는지 확인해 보세요</small></div>
           <div class="rv-box" id="reg-rv" hidden></div>
           <div class="fl" id="map-detail-lbl">상세 위치 <span style="font-size:11px;font-weight:400;color:var(--sub)">(선택)</span></div>
           <input class="fi" id="map-detail" type="text" maxlength="50" placeholder="예: 공학관 3층 302호 앞 복도">
@@ -2551,7 +2551,7 @@ async function openDet(id){
       +(p.status==='resolved'&&p.resolved_with
         ?'<div class="ibox helper">'+ic('handshake')+' <span class="author-link" data-nm="'+esc(p.resolved_with)+'" onclick="openProfile(this.dataset.nm)">@'+esc(p.resolved_with)+'</span>'
           +tempChip(p.resolved_with)+'&nbsp;님과 해결됐어요</div>':'')
-      +(p.coords?'<div class="rv-title">'+ic('building-2')+' '+locLbl+'의 거리 모습 <small>카카오 로드뷰</small></div><div class="rv-box" id="det-rv"></div>':'')
+      +(p.coords?'<div class="rv-title">'+ic('building-2')+' '+locLbl+'의 거리 모습 <small>네이버 거리뷰</small></div><div class="rv-box" id="det-rv"></div>':'')
       +(p.coords?'<div class="det-map-wrap"><div class="det-map-addr">'+ic('map-pin')+' '+esc(p.coords.addr)+(p.coords.detail?'<br>'+ic('building-2')+' '+esc(p.coords.detail):'')+'</div><div id="det-map"></div></div>':'')
       +thanksRowHtml(p)
       +(isMine&&p.status==='active'?'<div class="det-actions" style="border-top:none;padding-top:0"><button class="ai-find-btn" style="margin-bottom:0" onclick="openAiFromPost('+id+')">'+ic('search')+' '+aimLabel(p.type)+'</button></div>':'')
@@ -3227,9 +3227,58 @@ function whenKakao(fn){
   else if(_kakaoState==='loading')_kakaoWait.push(fn);
   else fn(false);
 }
-// 좌표에서 100m 안의 가장 가까운 로드뷰를 상자에 띄우고 그 지점을 바라보게 한다. 약관에 따라 화면에만 띄우고 이미지는 저장하지 않는다.
+// ── 네이버 거리뷰 (캠퍼스 안 2024~2026년 촬영, 카카오는 2011년). Client ID 는 콘솔에 등록한 주소(/262ac22016103/)에서만 동작하는 공개 키 ──
+var NAVER_KEYS={'ahnbi4.suwon.ac.kr':'efcmt1jhzf'};
+var NAVER_KEY=NAVER_KEYS[location.hostname]||'';
+var _naverState=NAVER_KEY?'idle':'none',_naverWait=[];
+window.navermap_authFailure=function(){_naverState='failed';_naverWait.splice(0).forEach(function(f){f(false);});};   // 인증 실패 → 카카오로
+function loadScript2(src){return new Promise(function(ok,no){var s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s);});}
+// 필요할 때 한 번만 불러온다 (지도 모듈 → 거리뷰 모듈 순서. 거리뷰 모듈을 따로 불러야 동적으로 넣어도 동작한다)
+function whenNaver(fn){
+  if(_naverState==='ready')return fn(true);
+  if(_naverState==='failed'||_naverState==='none')return fn(false);
+  _naverWait.push(fn);
+  if(_naverState==='loading')return;
+  _naverState='loading';
+  loadScript2('https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId='+NAVER_KEY)
+    .then(function(){return loadScript2('https://oapi.map.naver.com/openapi/v3/maps-panorama.js');})
+    .then(function(){if(_naverState==='loading'){_naverState=(window.naver&&naver.maps&&naver.maps.Panorama)?'ready':'failed';}_naverWait.splice(0).forEach(function(f){f(_naverState==='ready');});})
+    .catch(function(){_naverState='failed';_naverWait.splice(0).forEach(function(f){f(false);});});
+}
+function rvBearing(fromLat,fromLng,toLat,toLng){var dx=toLng-fromLng,dy=toLat-fromLat;return (Math.atan2(dx*Math.cos(toLat*Math.PI/180),dy)*180/Math.PI+360)%360;}
+// 좌표 근처의 거리뷰를 상자에 띄우고 그 지점을 바라보게 한다. 네이버 → 없으면 카카오. 화면에만 띄우고 이미지는 저장하지 않는다.
 function mountRoadview(box,lat,lng,label){
   if(!box)return;
+  var seq=(box._rvSeq=(box._rvSeq||0)+1);
+  box.innerHTML='<div class="rv-empty"><span>거리뷰 불러오는 중…</span></div>';
+  whenNaver(function(ok){
+    if(box._rvSeq!==seq)return;
+    if(!ok)return mountKakaoRoadview(box,lat,lng,label);
+    var done=false,fallback=function(){if(done)return;done=true;if(box._rvSeq===seq)mountKakaoRoadview(box,lat,lng,label);};
+    try{
+      box.innerHTML='<div class="rv"></div><div class="rv-cap">네이버 거리뷰 · '+esc(label||'핀 주변')+' · 드래그해서 둘러보기</div>';
+      var pos=new naver.maps.LatLng(lat,lng);
+      var pano=new naver.maps.Panorama(box.firstChild,{position:pos,pov:{pan:0,tilt:0,fov:100},aroundControl:true,zoomControl:false,logoControl:true});
+      naver.maps.Event.addListener(pano,'pano_status',function(st){if(st!=='OK')fallback();});
+      naver.maps.Event.addListener(pano,'pano_changed',function(){
+        if(done)return;done=true;
+        try{
+          var at=pano.getPosition(),loc=pano.getLocation()||{};
+          if(at){
+            var far=naver.maps.LatLng&&at.lat?Math.hypot((at.lat()-lat)*111000,(at.lng()-lng)*88000):0;
+            if(far>150){done=false;return fallback();}   // 너무 먼 곳의 사진이면 카카오로
+            pano.setPov({pan:rvBearing(at.lat(),at.lng(),lat,lng),tilt:0,fov:100});
+          }
+          new naver.maps.Marker({position:pos,map:pano});
+          var d=(loc.photodate||'').slice(0,7).replace('-','.');
+          var cap=box.querySelector('.rv-cap');if(cap&&d)cap.textContent='네이버 거리뷰 · '+(label||'핀 주변')+' · '+d+' 촬영';
+        }catch(e){}
+      });
+      setTimeout(fallback,7000);
+    }catch(e){fallback();}
+  });
+}
+function mountKakaoRoadview(box,lat,lng,label){
   box.innerHTML='<div class="rv-empty"><span>로드뷰 불러오는 중…</span></div>';
   whenKakao(function(ok){
     if(!ok||!window.kakao){box.innerHTML='<div class="rv-empty">'+ic('building-2')+'<span>이 주소에서는 로드뷰를 쓸 수 없어요</span></div>';return;}
@@ -3237,7 +3286,7 @@ function mountRoadview(box,lat,lng,label){
       var pos=new kakao.maps.LatLng(lat,lng);
       new kakao.maps.RoadviewClient().getNearestPanoId(pos,100,function(panoId){
         if(panoId===null){box.innerHTML='<div class="rv-empty">'+ic('map-pin')+'<span>이 위치 100m 안에는 로드뷰가 없어요</span></div>';return;}
-        box.innerHTML='<div class="rv"></div><div class="rv-cap">카카오 로드뷰 · '+esc(label||'핀 주변')+' · 드래그해서 둘러보기</div>';
+        box.innerHTML='<div class="rv"></div><div class="rv-cap">카카오 로드뷰(옛 사진일 수 있어요) · '+esc(label||'핀 주변')+' · 드래그해서 둘러보기</div>';
         var rv=new kakao.maps.Roadview(box.firstChild,{panoId:panoId});
         kakao.maps.event.addListener(rv,'init',function(){
           var pano=rv.getPosition(), dx=lng-pano.getLng(), dy=lat-pano.getLat();
@@ -3419,7 +3468,7 @@ function renderMap(ps){
   document.getElementById('all-map-legend').innerHTML=
     what+' 핀 '+_mapPosts.length+'개'
     +(ST.tab==='all'&&_mapPosts.length?' (<span class="lg-dot" style="background:var(--warn)"></span>분실 '+lost+' <span class="lg-dot" style="background:var(--info)"></span>습득 '+found+')':'')
-    +' · <span class="lg-dot" style="background:var(--brand)"></span>학교 · 파란 선은 로드뷰로 볼 수 있는 길'
+    +' · <span class="lg-dot" style="background:var(--brand)"></span>학교'
     +(noPin?'<br>위치가 없는 글 '+noPin+'개는 목록에서만 보여요':'')
     +(ps.length?'':'<br>조건에 맞는 게시물이 없어요');
   if(_allMapFailed){mapUnavailable('all-map');return;}
@@ -3431,7 +3480,6 @@ function renderMap(ps){
       if(!ok){_allMapFailed=true;mapUnavailable('all-map');return;}
       _allMap=newNearMap('all-map',CAMPUS,5);
       if(!_allMap){_allMapFailed=true;mapUnavailable('all-map');return;}
-      _allMap.addOverlayMapTypeId(kakao.maps.MapTypeId.ROADVIEW);
       var school=pinHtml('pin-school','school'); school.title='수원대학교 (학생회관)';
       new kakao.maps.CustomOverlay({position:new kakao.maps.LatLng(CAMPUS_PIN.lat,CAMPUS_PIN.lng),content:school,yAnchor:0.5,map:_allMap});
       if(ST.view==='map')drawAllPins();
@@ -4762,7 +4810,7 @@ var POLICY_DOCS={
     +'<li>접속·보안 기록: 최대 30일.</li></ul>'
     +'<h3>3. 저장 위치와 처리 위탁</h3><p>데이터는 Supabase(클라우드 데이터베이스·파일 저장소)와 수원대학교 실습 서버에 저장됩니다. 다음 기능은 외부 서비스로 데이터를 전송해 처리합니다.</p><ul>'
     +'<li><b>사진 AI 분석</b>(물품명 자동완성, 비슷한 글 사진 비교): 사진이 Cloudflare Workers AI에 전송되어 분석되며, 분석 결과(물품 종류·특징·사진 벡터)만 저장하고 외부에는 사진이 남지 않습니다.</li>'
-    +'<li><b>지도</b>: 위치 표시·주소 변환을 위해 좌표가 카카오 지도 API로 전송됩니다.</li>'
+    +'<li><b>지도·거리뷰</b>: 위치 표시·주소 변환을 위해 좌표가 카카오 지도 API로, 거리 모습(거리뷰)을 보여 주기 위해 좌표가 네이버 지도 API로 전송됩니다.</li>'
     +'<li><b>인증 메일</b>: 가입 인증 코드 발송을 위해 이메일 주소가 메일 발송 서비스(Brevo)에 전달됩니다.</li></ul>'
     +'<h3>4. 누가 볼 수 있나</h3><p>게시물은 가입한 수원대 구성원 모두에게 공개됩니다. 채팅은 그 방의 두 사람만 볼 수 있습니다. 찾았대 운영팀은 신고·문의 처리와 장애 대응에 필요한 경우에 한해 데이터베이스에서 내용을 확인할 수 있으며, 그 밖의 목적으로 열람하지 않습니다. 법령에 따른 요청 외에는 제3자에게 제공하지 않습니다.</p>'
     +'<h3>5. 이용자의 권리</h3><p>자신의 게시물·채팅은 앱에서 직접 수정·삭제할 수 있습니다. 개인정보 열람·정정·삭제, 동의 철회(계정 삭제)는 고객센터로 요청하면 처리합니다. 동의하지 않으면 가입할 수 없습니다.</p>'
@@ -4779,7 +4827,7 @@ var POLICY_DOCS={
     +'<tr><td>Pillow</td><td>사진 처리</td><td>MIT-CMU</td></tr>'
     +'<tr><td>pywebpush</td><td>푸시 알림 발송</td><td>MPL-2.0</td></tr>'
     +'<tr><td>IBM Plex Sans KR · Gowun Batang</td><td>글꼴</td><td>SIL OFL 1.1</td></tr>'
-    +'</table></div><h3>외부 서비스</h3><ul><li>카카오 지도 API — 카카오 이용약관</li><li>Cloudflare Workers AI — Cloudflare 이용약관</li><li>Supabase — Supabase 이용약관</li><li>Brevo — 메일 발송 서비스 약관</li></ul>'},
+    +'</table></div><h3>외부 서비스</h3><ul><li>카카오 지도 API — 카카오 이용약관</li><li>네이버 지도 API(거리뷰) — 네이버 클라우드 플랫폼 이용약관</li><li>Cloudflare Workers AI — Cloudflare 이용약관</li><li>Supabase — Supabase 이용약관</li><li>Brevo — 메일 발송 서비스 약관</li></ul>'},
   content:{title:'게시물 사진·채팅 저장 안내',short:'사진·채팅 저장',html:
     '<div class="pl-meta">시행일 '+POLICY_VERSION+'</div>'
     +'<h3>무엇이 저장되나요</h3><ul><li>게시물에 올린 <b>사진</b>은 파일 저장소에 저장되고, 글과 함께 가입한 구성원 모두에게 보입니다.</li>'

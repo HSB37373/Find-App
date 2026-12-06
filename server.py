@@ -58,7 +58,8 @@ EMB_FETCH_BYTES = 6 * 1024 * 1024  # 후보 사진 내려받기 상한
 ALLOWED_HOSTS = {h.strip() for h in os.environ.get("ALLOWED_HOSTS", "ahnbi4.suwon.ac.kr:5400,localhost:6000,127.0.0.1:6000").split(",") if h.strip()}
 APP_PREFIX = os.environ.get("APP_PREFIX") or (f"/{os.environ['JUPYTERHUB_USER']}/" if os.environ.get("JUPYTERHUB_USER") else "")
 CSP = ("default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; "
-       "script-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net https://dapi.kakao.com https://*.daumcdn.net https://*.kakaocdn.net; "
+       "script-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net https://dapi.kakao.com https://*.daumcdn.net https://*.kakaocdn.net "
+       "https://oapi.map.naver.com https://*.map.naver.com https://*.map.naver.net https://*.pstatic.net; "
        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; "
        "img-src 'self' data: blob: https:; connect-src 'self' https: wss:; worker-src 'self' blob:")
 Image.MAX_IMAGE_PIXELS = 50_000_000
