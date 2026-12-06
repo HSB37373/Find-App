@@ -10,6 +10,12 @@
 어느 방식이든 사진 AI 자동완성(`api/analyze`)은 `server.py` 가 떠 있어야 동작합니다 (없으면 자동완성만 건너뜀).
 비슷한 글 찾기(유사도 매칭)의 사진 비교(`api/match/images`)도 같습니다. 이 기능은 Workers AI 멀티모달 임베딩(`@cf/google/embeddinggemma-2`, 환경변수 `CF_EMBED_MODEL`)을 쓰며 `CF_ACCOUNT_ID`·`CF_API_TOKEN` 이 없으면 사진 비교만 건너뛰고 글 내용으로만 비교합니다. 사진 벡터는 `data/imgvec.db` 에 캐시되고 하루 호출 상한은 `EMB_DAILY_CAP`(기본 3000)입니다.
 
+### 푸시 알림 (앱을 꺼도 휴대폰·컴퓨터로)
+- 사용자는 설정 › 알림 설정에서 '이 기기에서 푸시 알림 받기'를 누르고, 1:1 채팅·유사도 매칭·관심 등록·매너 평가를 종류별로 켜고 끈다.
+- 서버(`push.py`)는 20초마다 Supabase 의 새 채팅·좋아요·평가·게시물을 읽어, 켜 둔 사람에게만 웹 푸시를 보낸다. 새 게시물은 앱과 같은 매칭 코드(`push_match.js`, node)로 계산한다.
+- 필요한 것: 서버 환경변수 `SUPABASE_URL`·`SUPABASE_SERVICE_KEY`(`~/work/.secrets/supabase_env` 를 실행 전에 source), VAPID 키 `~/work/.secrets/vapid.json`(저장소에 올리지 않음), `pip install pywebpush`. 구독 정보는 `data/push.db`.
+- 아이폰은 Safari에서 '홈 화면에 추가' 후 그 아이콘으로 열어야 푸시를 켤 수 있다(iOS 16.4+).
+
 ### 비밀번호 찾기
 - 로그인 화면 › 비밀번호 찾기 → 학교 이메일 → 인증 코드 → 새 비밀번호. 자체 서버 모드는 `/api/auth/forgot`·`/api/auth/reset`(가입 인증과 같은 메일 발송·한도, 재설정 시 기존 로그인 전부 해제).
 - **Supabase 모드**는 `resetPasswordForEmail` 로 'Reset Password' 메일을 보냅니다. 두 방식 중 하나가 되도록 대시보드 설정이 필요합니다.

@@ -451,7 +451,8 @@ class EmailIn(BaseModel):
 
 
 class LoginIn(BaseModel):
-    student_id: str
+    student_id: str = ""
+    email: str = ""      # 학번 대신 학교 이메일로 로그인할 때
     password: str
 
 
@@ -597,20 +598,52 @@ def reset_password(body: ResetIn, request: Request):
 
 @router.post("/api/auth/login")
 def login(body: LoginIn, request: Request):
-    sid = body.student_id.strip()
+    sid, email = body.student_id.strip(), body.email.strip().lower()
+    key = sid or email
     limit("login:" + client_ip(request), 30, 300)
-    limit("login-sid:" + sid, 10, 600, "로그인 시도가 너무 많아요. 10분 뒤에 다시 시도해 주세요.")
+    limit("login-sid:" + key, 10, 600, "로그인 시도가 너무 많아요. 10분 뒤에 다시 시도해 주세요.")
     with db() as con:
-        u = con.execute("select id, nickname, pw_hash from users where student_id = ? and is_sample = 0", (sid,)).fetchone()
+        if email:   # 학번 대신 학교 이메일로 로그인
+            u = con.execute("select id, nickname, pw_hash from users where email = ? and is_sample = 0", (email,)).fetchone()
+        else:
+            u = con.execute("select id, nickname, pw_hash from users where student_id = ? and is_sample = 0", (sid,)).fetchone()
         if not check_pw(body.password, u["pw_hash"] if u else _DUMMY_HASH) or not u:
-            raise err(401, "학번 또는 비밀번호가 올바르지 않습니다.")
+            raise err(401, "학번(이메일) 또는 비밀번호가 올바르지 않습니다.")
         token = new_session(con, u["id"])
     return {"token": token, "user": {"id": u["id"], "nickname": u["nickname"]}}
 
 
 @router.get("/api/auth/me")
 def me(user=Depends(current_user)):
-    return {"id": user["id"], "nickname": user["nickname"]}
+    with db() as con:
+        u = con.execute("select student_id, email, consent from users where id = ?", (user["id"],)).fetchone()
+    consent = None
+    try:
+        consent = json.loads(u["consent"]) if u and u["consent"] else None
+    except Exception:
+        pass
+    return {"id": user["id"], "nickname": user["nickname"], "student_id": u["student_id"] if u else None,
+            "email": u["email"] if u else None, "consent": consent}
+
+
+class PasswordIn(BaseModel):
+    current_password: str = ""
+    password: str
+
+
+@router.post("/api/auth/password")
+def change_password(body: PasswordIn, request: Request, user=Depends(current_user)):
+    """로그인한 사용자의 비밀번호 변경. 다른 기기의 로그인은 풀고 지금 기기만 남긴다."""
+    limit("pwchange:" + str(user["id"]), 5, 600)
+    if not 6 <= len(body.password) <= 72:
+        raise err(400, "비밀번호는 6~72자로 정해 주세요.", "pw")
+    with db() as con:
+        row = con.execute("select pw_hash from users where id = ?", (user["id"],)).fetchone()
+        if not row or not check_pw(body.current_password, row["pw_hash"]):
+            raise err(400, "현재 비밀번호가 맞지 않아요.", "pw")
+        con.execute("update users set pw_hash = ? where id = ?", (hash_pw(body.password), user["id"]))
+        con.execute("delete from sessions where user_id = ? and token_hash != ?", (user["id"], sha(user["token"])))
+    return {"ok": True}
 
 
 @router.post("/api/auth/logout")

@@ -41,6 +41,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from transformers import CLIPModel, CLIPProcessor
 
 import backend
+import push
 
 BASE = Path(__file__).resolve().parent
 STATIC_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico", ".webmanifest"}  # 앱이 쓰는 이미지·아이콘·매니페스트만 내보낸다
@@ -57,7 +58,8 @@ EMB_FETCH_BYTES = 6 * 1024 * 1024  # 후보 사진 내려받기 상한
 ALLOWED_HOSTS = {h.strip() for h in os.environ.get("ALLOWED_HOSTS", "ahnbi4.suwon.ac.kr:5400,localhost:6000,127.0.0.1:6000").split(",") if h.strip()}
 APP_PREFIX = os.environ.get("APP_PREFIX") or (f"/{os.environ['JUPYTERHUB_USER']}/" if os.environ.get("JUPYTERHUB_USER") else "")
 CSP = ("default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; "
-       "script-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net https://dapi.kakao.com https://*.daumcdn.net https://*.kakaocdn.net; "
+       "script-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net https://dapi.kakao.com https://*.daumcdn.net https://*.kakaocdn.net "
+       "https://oapi.map.naver.com https://*.map.naver.com https://*.map.naver.net https://*.pstatic.net; "
        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; "
        "img-src 'self' data: blob: https:; connect-src 'self' https: wss:; worker-src 'self' blob:")
 Image.MAX_IMAGE_PIXELS = 50_000_000
@@ -100,6 +102,7 @@ async def lifespan(app):
         tf = tf / tf.norm(dim=-1, keepdim=True)
     state.update(model=model, proc=proc, tf=tf, dev=dev, dtype=dtype)
     backend.init_db()  # SQLite 테이블 준비 + 처음 한 번 샘플 데이터
+    push.start()  # 웹 푸시 알림 확인 스레드 (Supabase 서비스 키·VAPID 키가 있을 때만)
     yield
     state.clear()
 
@@ -180,7 +183,7 @@ def index():
 @app.get("/api/health")
 def health():
     return {"ok": bool(state), "device": state.get("dev"), "model": MODEL_ID, "workers_ai": cf_enabled(), "mail": backend.mail_provider(),
-            "guards": dict(guards), "cf_today": cf_day["n"], "cf_daily_cap": CF_DAILY_CAP, "embed_today": emb_day["n"], "embed_model": EMB_MODEL,
+            "guards": dict(guards), "push": {"enabled": push.enabled(), **push.stats}, "cf_today": cf_day["n"], "cf_daily_cap": CF_DAILY_CAP, "embed_today": emb_day["n"], "embed_model": EMB_MODEL,
             "allowed_hosts": sorted(ALLOWED_HOSTS), "app_prefix": APP_PREFIX}
 
 
@@ -499,6 +502,13 @@ def match_images(request: Request, payload: dict = Body(...)):
 
 
 app.include_router(backend.router)  # 맨 아래 정적 파일 라우트보다 먼저 등록돼야 함
+app.include_router(push.router)
+
+
+@app.get("/sw.js")
+def service_worker():
+    """푸시 알림용 서비스 워커. 앱과 같은 경로(/아이디/)에서 제공해야 그 범위의 페이지를 맡는다."""
+    return FileResponse(BASE / "sw.js", media_type="application/javascript", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/{path:path}")

@@ -184,7 +184,11 @@
     /* ── 바텀 시트(등록·상세·지도·평가) ── */
     .overlay{position:fixed;inset:0;background:rgba(10,20,16,.45);display:none;align-items:flex-end;justify-content:center;z-index:1000;}
     .overlay.on{display:flex;}
-    #det-ov{z-index:2600;}  /* 프로필(2500)·채팅(2000) 화면에서 게시물을 열어도 그 위에 보이도록 */
+    /* 게시물은 팝업이 아니라 한 화면(페이지)으로 연다. 프로필(2500)·채팅(2000) 위에서도 보이도록 */
+    .det-page{position:fixed;inset:0;max-width:560px;margin:0 auto;background:var(--surface);display:none;flex-direction:column;z-index:2600;}
+    .det-page.on{display:flex;}
+    .det-scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;}
+    .det-scroll .det-img{margin-top:12px;}
     .sheet{background:var(--surface);border-radius:20px 20px 0 0;width:100%;max-width:560px;max-height:92vh;overflow-y:auto;}
     .sheet-handle,.spick-handle{width:40px;height:4px;background:var(--line);border-radius:2px;margin:10px auto 0;}
     .sheet-head{display:flex;justify-content:space-between;align-items:center;padding:12px 18px 10px;position:sticky;top:0;background:var(--surface);z-index:1;}
@@ -335,7 +339,18 @@
     .sw::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.25);}
     .sw.on{background:var(--brand);} .sw.on::after{left:21px;}
     .nf-top{display:flex;align-items:center;justify-content:space-between;margin:4px 2px 10px;}
-    .nf-top button{font-size:12.5px;color:var(--brand);font-weight:600;}
+    .nf-top button{font-size:12.5px;color:var(--brand);font-weight:600;display:inline-flex;align-items:center;gap:4px;}
+    .nf-acts{display:flex;gap:12px;align-items:center;} .nf-acts .ic{width:14px;height:14px;}
+    .nf-ic.nf-chat,.ns-ic.nf-chat{background:var(--info-soft);color:var(--info);}
+    .nf-ic.nf-like,.ns-ic.nf-like{background:var(--bad-soft);color:var(--bad);}
+    .nf-ic.nf-review,.ns-ic.nf-review{background:var(--warn-soft);color:var(--warn);}
+    .ns-push{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px;display:flex;flex-direction:column;gap:8px;}
+    .ns-push-t{font-size:14.5px;font-weight:700;display:flex;align-items:center;gap:6px;}
+    .ns-push-s{font-size:12.5px;color:var(--ink-2);line-height:1.55;}
+    .ns-btn{margin-top:4px;} .ns-link{font-size:12.5px;color:var(--brand);font-weight:600;text-decoration:underline;text-underline-offset:2px;align-self:flex-start;}
+    .ns-list{display:flex;flex-direction:column;gap:8px;}
+    .ns-row{align-items:center;} .ns-ic{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--brand-soft);color:var(--brand-soft-ink);}
+    .ns-ic .ic{width:17px;height:17px;}
     .nf-item{display:flex;gap:10px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px;margin-bottom:8px;cursor:pointer;}
     .nf-item.unread{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand-soft);}
     .nf-ic{width:36px;height:36px;border-radius:50%;background:var(--brand-soft);color:var(--brand-soft-ink);display:grid;place-items:center;flex:none;}
@@ -371,6 +386,30 @@
     .act-report{flex:0 0 auto;min-width:56px;}
     .chat-report-btn{margin-right:6px;color:var(--bad);background:var(--bad-soft);}
     .prof-report{margin-left:auto;color:var(--bad);}
+    /* 내 정보 · 설정 화면 (섹션 제목 + 한 줄 항목 + 오른쪽 값) */
+    .set-scr{position:fixed;inset:0;max-width:560px;margin:0 auto;background:var(--surface);display:none;flex-direction:column;z-index:2450;}
+    .set-scr.on{display:flex;}
+    .set-body{flex:1;overflow-y:auto;padding:0 20px calc(28px + env(safe-area-inset-bottom,0px));}
+    .set-me{display:flex;align-items:center;gap:14px;padding:18px 0 16px;cursor:pointer;}
+    .set-me:active{opacity:.8;}
+    .set-av{width:56px;height:56px;border-radius:50%;background:var(--brand);color:var(--brand-ink);display:grid;place-items:center;font-size:22px;font-weight:700;flex:none;}
+    .set-me-b{flex:1;min-width:0;} .set-me-n{font-size:18px;font-weight:700;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+    .set-me-s{font-size:12.5px;color:var(--ink-2);margin-top:4px;display:flex;gap:10px;flex-wrap:wrap;}
+    .set-me-s .mi{display:inline-flex;align-items:center;gap:3px;}
+    .set-me .arr{color:var(--ink-3);font-size:20px;}
+    .set-sec{border-top:1px solid var(--line);padding:6px 0 4px;}
+    .set-h{font-size:17px;font-weight:700;padding:18px 0 8px;}
+    .set-row{display:flex;align-items:center;gap:10px;min-height:50px;padding:6px 0;font-size:15.5px;color:var(--ink);cursor:pointer;width:100%;text-align:left;background:none;}
+    .set-row:active{opacity:.6;} .set-row.static{cursor:default;} .set-row.static:active{opacity:1;}
+    .set-row .lbl{flex:1;min-width:0;display:flex;align-items:center;gap:6px;}
+    .set-row .val{color:var(--ink-3);font-size:14px;text-align:right;overflow-wrap:anywhere;}
+    .set-row.danger{color:var(--bad);}
+    .set-seg{display:flex;background:var(--chip);border-radius:999px;padding:3px;gap:2px;flex:none;}
+    .set-seg button{padding:6px 11px;border-radius:999px;font-size:12.5px;font-weight:600;color:var(--ink-2);}
+    .set-seg button.on{background:var(--ink);color:var(--bg);}
+    .set-foot{font-size:12px;color:var(--ink-3);line-height:1.6;padding:18px 0 0;}
+    .pw-ov{position:fixed;inset:0;background:rgba(10,20,16,.5);display:none;align-items:center;justify-content:center;z-index:5000;padding:24px;}
+    .pw-ov.on{display:flex;} .pw-ov .cf-box{text-align:left;} .pw-ov .afg{margin-bottom:10px;}
     .support-scr{position:fixed;inset:0;max-width:560px;margin:0 auto;background:var(--bg);display:none;flex-direction:column;z-index:2500;}
     .support-scr.on{display:flex;}
     .sp-body{flex:1;overflow-y:auto;padding:14px 16px 32px;}
@@ -494,6 +533,25 @@
     .chat-nm{font-size:16px;font-weight:700;}
     .chat-sub{font-size:12px;color:var(--ink-2);}
     .chat-prof-hint{font-size:11px;color:var(--ink-3);margin-top:1px;}
+    .trade-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;background:var(--brand-soft);color:var(--brand-soft-ink);border-bottom:1px solid var(--line);flex-shrink:0;font-size:13px;}
+    .tb-t{display:flex;align-items:center;gap:6px;flex:1 1 180px;min-width:0;font-weight:600;line-height:1.4;}
+    .tb-t.tb-sub{font-weight:500;font-size:12.5px;}
+    .tb-btn{padding:7px 12px;border-radius:999px;background:var(--brand);color:var(--brand-ink);font-size:12.5px;font-weight:700;display:inline-flex;align-items:center;gap:4px;flex:none;}
+    .tb-link{font-size:12px;color:var(--brand-soft-ink);text-decoration:underline;text-underline-offset:2px;flex:none;}
+    .tb-done{font-size:12px;font-weight:700;color:var(--ok);flex:none;}
+    .cf-ov{position:fixed;inset:0;background:rgba(10,20,16,.5);display:none;align-items:center;justify-content:center;z-index:5000;padding:24px;}
+    .cf-ov.on{display:flex;}
+    .cf-box{background:var(--surface);border-radius:20px;padding:22px 20px 16px;width:100%;max-width:340px;box-shadow:var(--shadow);text-align:center;animation:cf-in .16s ease-out;}
+    @keyframes cf-in{from{transform:scale(.96);opacity:0}to{transform:none;opacity:1}}
+    @media (prefers-reduced-motion:reduce){.cf-box{animation:none;}}
+    .cf-ic{width:48px;height:48px;border-radius:50%;margin:0 auto 12px;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand-soft-ink);}
+    .cf-ic .ic{width:24px;height:24px;} .cf-ic.danger{background:var(--bad-soft);color:var(--bad);}
+    .cf-title{font-size:17px;font-weight:700;margin-bottom:6px;}
+    .cf-body{font-size:13.5px;color:var(--ink-2);line-height:1.55;margin-bottom:18px;}
+    .cf-btns{display:flex;gap:8px;}
+    .cf-btns button{flex:1;padding:12px;border-radius:12px;font-size:15px;font-weight:600;}
+    .cf-no{background:var(--chip);color:var(--ink-2);}
+    .cf-yes{background:var(--brand);color:var(--brand-ink);} .cf-yes.danger{background:var(--bad);color:#fff;}
     .chat-leave-btn{background:var(--chip);color:var(--ink-2);padding:7px 12px;border-radius:999px;font-size:12.5px;font-weight:600;flex-shrink:0;}
     .chat-msgs{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px;}
     .msg{display:flex;flex-direction:column;}
@@ -701,9 +759,9 @@
     .av-links .av-dot{color:var(--ink-3);cursor:default;margin:0 6px;}
     .av-note{text-align:center;margin-top:10px;font-size:12px;color:var(--ink-3);}
     .av-dev{margin-top:12px;padding:8px 10px;border-radius:8px;background:var(--warn-soft);color:var(--warn);font-size:12.5px;font-weight:600;text-align:center;}
-    /* 카카오 로드뷰 상자(실시간 표시만, 이미지는 저장하지 않음) */
+    /* 거리뷰 상자: 네이버 거리뷰 → 없으면 카카오 로드뷰 (실시간 표시만, 이미지는 저장하지 않음) */
     .rv-box{position:relative;border-radius:12px;overflow:hidden;aspect-ratio:16/9;background:var(--chip);margin:10px 0 0;}
-    .rv-box .rv{position:absolute;inset:0;z-index:1;}
+    .rv-box .rv{position:absolute!important;inset:0;width:100%;height:100%;z-index:1;}  /* 네이버 거리뷰가 position 을 덮어써도 크기 유지 */
     .rv-cap{position:absolute;left:8px;bottom:8px;z-index:2;font-size:11px;padding:3px 8px;border-radius:999px;background:rgba(21,33,29,.72);color:#fff;max-width:calc(100% - 16px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
     .rv-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--ink-3);font-size:12.5px;text-align:center;padding:0 16px;}
     .rv-empty .ic{width:26px;height:26px;stroke-width:1.5;}
@@ -757,16 +815,16 @@
       <!-- 로그인 -->
       <div id="auth-login">
         <div class="afg">
-          <div class="afl">학번</div>
-          <input class="afi" id="li-id" type="text" inputmode="numeric" autocomplete="username"
-                 placeholder="학번을 입력하세요" maxlength="12"
-                 oninput="this.value=this.value.replace(/[^0-9]/g,'')">
+          <div class="afl">학번 또는 학교 이메일</div>
+          <input class="afi" id="li-id" type="text" autocomplete="username" autocapitalize="off" spellcheck="false"
+                 placeholder="학번 또는 이메일 (@suwon.ac.kr 생략 가능)" maxlength="80"
+                 oninput="this.value=this.value.replace(/\s/g,'')">
         </div>
         <div class="afg">
           <div class="afl">비밀번호</div>
           <input class="afi" id="li-pw" type="password" placeholder="비밀번호" autocomplete="current-password"
                  onkeydown="if(event.key==='Enter')doLogin()">
-          <div class="auth-err" id="li-err">학번 또는 비밀번호가 올바르지 않습니다.</div>
+          <div class="auth-err" id="li-err">학번(이메일) 또는 비밀번호가 올바르지 않습니다.</div>
         </div>
         <button class="auth-btn" id="li-btn" onclick="doLogin()">로그인</button>
         <div class="auth-sw" onclick="switchAuthTab('forgot')">비밀번호를 잊으셨나요? <span>비밀번호 찾기</span></div>
@@ -1007,6 +1065,28 @@
   <button class="nav-btn" onclick="openProfile(ST.me)"><i data-ic="user"></i>내 정보</button>
 </div></nav>
 
+<!-- 비밀번호 변경 -->
+<div class="pw-ov" id="pw-ov" onclick="if(event.target===this)closePwChange()" role="dialog" aria-modal="true">
+  <div class="cf-box">
+    <div class="cf-title">비밀번호 변경</div>
+    <div class="afg"><div class="afl">현재 비밀번호</div><input class="afi" id="pw-cur" type="password" maxlength="72" placeholder="지금 쓰는 비밀번호" autocomplete="current-password"></div>
+    <div class="afg"><div class="afl">새 비밀번호</div><input class="afi" id="pw-new" type="password" maxlength="72" placeholder="6자 이상" autocomplete="new-password"></div>
+    <div class="afg"><div class="afl">새 비밀번호 확인</div><input class="afi" id="pw-new2" type="password" maxlength="72" placeholder="다시 입력" autocomplete="new-password" onkeydown="if(event.key==='Enter')submitPwChange()"></div>
+    <div class="auth-err" id="pw-err"></div>
+    <div class="cf-btns" style="margin-top:14px"><button class="cf-no" onclick="closePwChange()">취소</button><button class="cf-yes" id="pw-btn" onclick="submitPwChange()">변경</button></div>
+  </div>
+</div>
+
+<!-- 앱 확인창 (브라우저 기본 확인창 대신) -->
+<div class="cf-ov" id="cf-ov" onclick="if(event.target===this)cfAnswer(false)" role="dialog" aria-modal="true" aria-labelledby="cf-title">
+  <div class="cf-box">
+    <div class="cf-ic" id="cf-ic"></div>
+    <div class="cf-title" id="cf-title"></div>
+    <div class="cf-body" id="cf-body"></div>
+    <div class="cf-btns"><button class="cf-no" onclick="cfAnswer(false)">취소</button><button class="cf-yes" id="cf-yes" onclick="cfAnswer(true)">확인</button></div>
+  </div>
+</div>
+
 <!-- Toast -->
 <div class="toast-wrap"><div class="toast" id="toast"></div></div>
 
@@ -1095,7 +1175,7 @@
           <div class="fl">주소 <span style="font-size:11px;font-weight:400;color:var(--sub)">(핀을 찍거나 검색하면 자동 입력 · 고칠 수 있어요)</span></div>
           <input class="fi" id="map-addr" type="text" maxlength="80" placeholder="지도를 눌러 핀을 찍어 주세요" autocomplete="off">
           <div class="map-addr-label" id="map-addr-label"></div>
-          <div class="rv-title" id="reg-rv-title" hidden><i data-ic="building-2"></i> 핀 위치의 거리 모습 <small>카카오 로드뷰 · 건물이 맞는지 확인해 보세요</small></div>
+          <div class="rv-title" id="reg-rv-title" hidden><i data-ic="building-2"></i> 핀 위치의 거리 모습 <small>거리뷰 · 건물이 맞는지 확인해 보세요</small></div>
           <div class="rv-box" id="reg-rv" hidden></div>
           <div class="fl" id="map-detail-lbl">상세 위치 <span style="font-size:11px;font-weight:400;color:var(--sub)">(선택)</span></div>
           <input class="fi" id="map-detail" type="text" maxlength="50" placeholder="예: 공학관 3층 302호 앞 복도">
@@ -1148,15 +1228,15 @@
 </div>
 
 <!-- 상세 모달 -->
-<div class="overlay" id="det-ov" onclick="if(event.target===this)closeDet()">
-  <div class="sheet" style="max-height:94vh">
-    <div class="sheet-handle"></div>
-    <div class="sheet-head">
-      <span class="sheet-title">게시물 상세</span>
-      <button class="sheet-close" onclick="closeDet()">×</button>
-    </div>
-    <div id="det-body"></div>
+<div class="det-page" id="det-ov">
+  <div class="scr-brand" role="button" tabindex="0" title="홈으로" onclick="goHomeAll()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goHomeAll();}">
+    <img src="logo-centered.png" alt="수원대학교 로고"><span class="scr-brand-t">찾았대</span><span class="scr-brand-s">수원대학교</span>
   </div>
+    <div class="chat-hd">
+    <button class="chat-back" onclick="closeDet()" aria-label="뒤로">←</button>
+    <div style="flex:1"><div class="chat-nm">게시물</div></div>
+  </div>
+  <div class="det-scroll" id="det-scroll"><div id="det-body"></div></div>
 </div>
 
 <!-- 채팅 -->
@@ -1177,6 +1257,7 @@
     <button class="chat-leave-btn chat-report-btn" onclick="openReportFromChat()" title="이 사용자 신고">신고</button>
     <button class="chat-leave-btn" onclick="leaveChat()">나가기</button>
   </div>
+  <div class="trade-bar" id="trade-bar" hidden></div>
   <div class="chat-msgs" id="chat-msgs"></div>
   <div class="chat-ft">
     <button class="chat-tool" type="button" onclick="document.getElementById('chat-cam').click()" aria-label="카메라로 찍어 보내기" title="카메라"><i data-ic="camera"></i></button>
@@ -1190,41 +1271,17 @@
 </div>
 
 <!-- 더보기 메뉴 -->
-<div class="menu-ov" id="menu-ov" onclick="if(!event.target.closest('.menu-sheet'))closeMenu()">
-  <div class="menu-col"><div class="menu-sheet">
-    <button class="menu-close" onclick="closeMenu()" aria-label="메뉴 닫기">×</button>
-    <div class="menu-user-row">
-      <div class="menu-user-av" id="menu-av"></div>
-      <div>
-        <div class="menu-user-name" id="menu-nm"></div>
-        <div class="menu-user-univ" id="menu-univ"></div>
-        <div id="menu-tier" style="margin-top:5px"></div>
-      </div>
-    </div>
-    <div class="menu-item" onclick="closeMenu();openProfile(ST.me)">
-      <div class="menu-item-icon"><i data-ic="user"></i></div>
-      <div class="menu-item-label">내 프로필</div>
-      <span class="menu-item-arr">›</span>
-    </div>
-    <div class="menu-item" onclick="toggleTheme()" role="switch" aria-checked="false" id="menu-theme">
-      <div class="menu-item-icon"><i data-ic="moon"></i></div>
-      <div class="menu-item-label">다크 모드<small>화면을 어둡게 보여요</small></div>
-      <span class="menu-onoff" id="theme-onoff">OFF</span><span class="sw" id="theme-sw"></span>
-    </div>
-    <div class="menu-item" onclick="closeMenu();openPolicy('privacy')">
-      <div class="menu-item-icon"><i data-ic="shield"></i></div>
-      <div class="menu-item-label">이용약관·개인정보 처리방침<small>가입 때 동의한 내용 · 사진·채팅 저장 안내</small></div>
-      <span class="menu-item-arr">›</span>
-    </div>
-    <div class="menu-item" onclick="closeMenu();openSupport()">
-      <div class="menu-item-icon"><i data-ic="heart-handshake"></i></div>
-      <div class="menu-item-label">고객센터<span class="menu-dot" id="menu-dot"></span></div>
-      <span class="menu-item-arr">›</span>
-    </div>
-    <div class="menu-footer">
-      <button class="menu-logout-btn" onclick="doLogout()">로그아웃</button>
-    </div>
-  </div></div>
+<div class="menu-ov" id="menu-ov"></div>
+<!-- 내 정보 · 설정 -->
+<div class="set-scr" id="set-scr">
+  <div class="scr-brand" role="button" tabindex="0" title="홈으로" onclick="goHomeAll()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goHomeAll();}">
+    <img src="logo-centered.png" alt="수원대학교 로고"><span class="scr-brand-t">찾았대</span><span class="scr-brand-s">수원대학교</span>
+  </div>
+    <div class="chat-hd">
+    <button class="chat-back" onclick="closeMenu()" aria-label="뒤로">←</button>
+    <div style="flex:1"><div class="chat-nm">내 정보</div></div>
+  </div>
+  <div class="set-body" id="set-body"></div>
 </div>
 
 <!-- 채팅 목록 -->
@@ -1242,13 +1299,27 @@
 <!-- 고객센터: 불편사항·오류·개선 제안 접수, 팀 답변은 같은 화면에서 확인 -->
 <!-- 비슷한 글 찾기(유사도 매칭) -->
 <div class="ai-scr" id="ai-scr">
-  <div class="chat-hd">
+  <div class="scr-brand" role="button" tabindex="0" title="홈으로" onclick="goHomeAll()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goHomeAll();}">
+    <img src="logo-centered.png" alt="수원대학교 로고"><span class="scr-brand-t">찾았대</span><span class="scr-brand-s">수원대학교</span>
+  </div>
+    <div class="chat-hd">
     <button class="chat-back" onclick="closeAi()">←</button>
     <div style="flex:1"><div class="chat-nm" id="ai-title">비슷한 습득물 찾기</div></div>
   </div>
   <div class="ai-body" id="ai-body"></div>
 </div>
 
+<!-- 알림 설정 -->
+<div class="notif-scr" id="notifset-scr">
+  <div class="scr-brand" role="button" tabindex="0" title="홈으로" onclick="goHomeAll()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goHomeAll();}">
+    <img src="logo-centered.png" alt="수원대학교 로고"><span class="scr-brand-t">찾았대</span><span class="scr-brand-s">수원대학교</span>
+  </div>
+    <div class="chat-hd">
+    <button class="chat-back" onclick="closeNotifSet()">←</button>
+    <div style="flex:1"><div class="chat-nm">알림 설정</div></div>
+  </div>
+  <div class="mt-body" id="ns-body"></div>
+</div>
 <!-- 알림: 내 글과 비슷한 새 글 -->
 <div class="notif-scr" id="notif-scr">
   <div class="scr-brand" role="button" tabindex="0" title="홈으로" onclick="goHomeAll()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goHomeAll();}">
@@ -1263,7 +1334,10 @@
 
 <!-- 이용약관 · 개인정보 처리방침 · 사진/채팅 저장 안내 -->
 <div class="policy-scr" id="policy-scr">
-  <div class="chat-hd">
+  <div class="scr-brand" role="button" tabindex="0" title="홈으로" onclick="goHomeAll()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goHomeAll();}">
+    <img src="logo-centered.png" alt="수원대학교 로고"><span class="scr-brand-t">찾았대</span><span class="scr-brand-s">수원대학교</span>
+  </div>
+    <div class="chat-hd">
     <button class="chat-back" onclick="closePolicy()">←</button>
     <div style="flex:1"><div class="chat-nm" id="pl-title">개인정보 처리방침</div></div>
   </div>
@@ -1272,7 +1346,10 @@
 </div>
 <!-- 신고 -->
 <div class="report-scr" id="report-scr">
-  <div class="chat-hd">
+  <div class="scr-brand" role="button" tabindex="0" title="홈으로" onclick="goHomeAll()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goHomeAll();}">
+    <img src="logo-centered.png" alt="수원대학교 로고"><span class="scr-brand-t">찾았대</span><span class="scr-brand-s">수원대학교</span>
+  </div>
+    <div class="chat-hd">
     <button class="chat-back" onclick="closeReport()">←</button>
     <div style="flex:1"><div class="chat-nm">신고하기</div></div>
   </div>
@@ -1293,7 +1370,10 @@
 </div>
 
 <div class="support-scr" id="support-scr">
-  <div class="chat-hd">
+  <div class="scr-brand" role="button" tabindex="0" title="홈으로" onclick="goHomeAll()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goHomeAll();}">
+    <img src="logo-centered.png" alt="수원대학교 로고"><span class="scr-brand-t">찾았대</span><span class="scr-brand-s">수원대학교</span>
+  </div>
+    <div class="chat-hd">
     <button class="chat-back" onclick="closeSupport()">←</button>
     <div style="flex:1"><div class="chat-nm">고객센터</div></div>
   </div>
@@ -1314,7 +1394,10 @@
 
 <!-- 프로필 화면 -->
 <div class="profile-scr" id="profile-scr">
-  <div class="chat-hd">
+  <div class="scr-brand" role="button" tabindex="0" title="홈으로" onclick="goHomeAll()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();goHomeAll();}">
+    <img src="logo-centered.png" alt="수원대학교 로고"><span class="scr-brand-t">찾았대</span><span class="scr-brand-s">수원대학교</span>
+  </div>
+    <div class="chat-hd">
     <button class="chat-back" onclick="closeProfile()">←</button>
     <div style="flex:1"><div class="chat-nm">프로필</div></div>
     <button class="chat-leave-btn chat-report-btn prof-report" id="prof-report-btn" onclick="openReport({user:ST.profAuthor})" hidden>신고</button>
@@ -1408,6 +1491,8 @@ var serverApi={
   verify:function(b){return req('POST','api/auth/verify',b);},
   resend:function(email){return req('POST','api/auth/resend',{email:email});},
   forgot:function(email){return req('POST','api/auth/forgot',{email:email});},
+  account:function(){return req('GET','api/auth/me');},
+  changePassword:function(cur,pw){return req('POST','api/auth/password',{current_password:cur,password:pw});},
   resetPassword:function(b){return req('POST','api/auth/reset',b);},
   login:function(b){return req('POST','api/auth/login',b);},
   me:function(){return req('GET','api/auth/me');},
@@ -1685,14 +1770,22 @@ function makeSupabaseApi(sb){
       sb.auth.onAuthStateChange(function(ev,sess){if(ev==='PASSWORD_RECOVERY'&&sess){_recovery=true;cb(sess.user&&sess.user.email||'');}});
     },
     login:async function(b){
-      var bad={status:401,msg:'학번 또는 비밀번호가 올바르지 않습니다.'};
-      var email=await rpc('login_email',{sid:b.student_id});
+      var bad={status:401,msg:'학번(이메일) 또는 비밀번호가 올바르지 않습니다.'};
+      var email=b.email||await rpc('login_email',{sid:b.student_id});
       if(!email)throw bad;
       var r=await sb.auth.signInWithPassword({email:email,password:b.password});
       if(r.error)throw r.error.code==='invalid_credentials'?bad:authFail(r.error);
       return {token:null,user:await myProfile()};
     },
     me:myProfile,
+    token:async function(){var s=(await sb.auth.getSession()).data.session;return s?s.access_token:null;},
+    account:async function(){var u=(await sb.auth.getUser()).data.user;if(!u)return {};var m=u.user_metadata||{};return {email:u.email,student_id:m.student_id||null,consent:m.consent||null};},
+    changePassword:async function(cur,pw){
+      var u=(await sb.auth.getUser()).data.user;if(!u)throw {msg:'로그인이 필요해요.'};
+      var v=await sb.auth.signInWithPassword({email:u.email,password:cur});   // 현재 비밀번호 확인
+      if(v.error)throw {msg:v.error.code==='invalid_credentials'?'현재 비밀번호가 맞지 않아요.':authFail(v.error).msg};
+      var r=await sb.auth.updateUser({password:pw});if(r.error)throw authFail(r.error,'pw');return {ok:true};
+    },
     logout:function(){return sb.auth.signOut();},
     posts:function(){return rpc('list_posts',{p_univ:SCHOOL});},
     createPost:async function(b){
@@ -1792,12 +1885,25 @@ function showSignupErr(e){
 async function doLogin(){
   clearAuthErr();
   if(demoAuth())return;
-  var sid=document.getElementById('li-id').value.trim();
+  var id=document.getElementById('li-id').value.trim().toLowerCase();
   var pw=document.getElementById('li-pw').value;
-  if(!SID_RE.test(sid)||!pw){authErr('li-err','학번과 비밀번호를 입력해 주세요.');return;}
+  // 숫자만 → 학번, 그 밖 → 학교 이메일 (@ 뒤를 생략하면 학교 도메인을 붙인다)
+  var cred=SID_RE.test(id)?{student_id:id}:null;
+  if(!cred){
+    var local=id.replace(/@.*$/,''),dom=id.indexOf('@')>-1?id.slice(id.indexOf('@')+1):SCHOOL_EMAIL_DOMAIN;
+    if(local&&/^[a-z0-9._%+-]+$/.test(local)&&dom===SCHOOL_EMAIL_DOMAIN)cred={email:local+'@'+SCHOOL_EMAIL_DOMAIN};
+    else if(id.indexOf('@')>-1&&dom!==SCHOOL_EMAIL_DOMAIN){authErr('li-err','학교 이메일(@'+SCHOOL_EMAIL_DOMAIN+')로 로그인해 주세요.');return;}
+  }
+  if(!cred||!pw){authErr('li-err','학번(또는 학교 이메일)과 비밀번호를 입력해 주세요.');return;}
+  cred.password=pw;
   setBusy('li-btn',true);
   try{
-    var r=await API.login({student_id:sid,password:pw});
+    var r;
+    try{r=await API.login(cred);}
+    catch(e1){   // 숫자로 된 이메일 아이디일 수도 있으니 학번으로 안 되면 이메일로 한 번 더
+      if(cred.student_id&&e1&&e1.status===401)r=await API.login({email:cred.student_id+'@'+SCHOOL_EMAIL_DOMAIN,password:pw});
+      else throw e1;
+    }
     setToken(r.token);
     afterAuth(r.user.nickname);
   }catch(e){authErr('li-err',e.msg);}
@@ -1936,12 +2042,13 @@ async function afterAuth(nickname){
 }
 
 async function doLogout(){
+  if(PUSH.sub){try{var ep=PUSH.sub.endpoint;await PUSH.sub.unsubscribe();PUSH.sub=null;fetch('api/push/unsubscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({endpoint:ep})});}catch(e){}}
   if(!DEMO){try{await API.logout();}catch(e){}}
   setToken(null);
   stopChatPoll();stopRoomPoll();stopWatch();stopPostPoll();
-  ST.me=''; ST.posts=[]; ST.rooms={}; ST.roomList=[]; ST.univ=''; ST.notif=null; syncBell();
+  ST.me=''; ST.posts=[]; ST.rooms={}; ST.roomList=[]; ST.univ=''; ST.notif=null; ST.account=null; syncBell();
   _viewedPosts.clear();
-  ['chat-scr','chatlist-scr','profile-scr','det-ov','menu-ov','notif-scr','ai-scr','report-scr'].forEach(function(id){document.getElementById(id).classList.remove('on');});
+  ['chat-scr','chatlist-scr','profile-scr','det-ov','set-scr','notif-scr','notifset-scr','ai-scr','report-scr'].forEach(function(id){document.getElementById(id).classList.remove('on');});
   document.getElementById('app').style.display='none';
   document.getElementById('univ-scr').style.display='none';
   document.getElementById('auth-scr').style.display='flex';
@@ -2273,13 +2380,14 @@ async function submitReview(){
   closeReview();
   toast('@'+R.to+' 님에게 매너 평가를 보냈어요');
   if(document.getElementById('det-ov').classList.contains('on'))openDet(p.id);
+  if(document.getElementById('chat-scr').classList.contains('on'))renderTradeBar();
 }
 
 
 // 내 채팅방 목록 (내가 글쓴이거나 문의한 사람인 방) → 채팅 목록 · 안 읽은 메시지 배지
 async function refreshRooms(){
   try{ST.roomList=await API.rooms();}catch(e){return;}
-  updateChatCnt();
+  updateChatCnt();detectChat(false);
   if(document.getElementById('chatlist-scr').classList.contains('on'))renderChatList();
 }
 // Supabase Realtime 이 있으면 새 메시지를 바로 받는다 (없으면 아래 주기 확인만)
@@ -2443,34 +2551,131 @@ async function openDet(id){
       +(p.status==='resolved'&&p.resolved_with
         ?'<div class="ibox helper">'+ic('handshake')+' <span class="author-link" data-nm="'+esc(p.resolved_with)+'" onclick="openProfile(this.dataset.nm)">@'+esc(p.resolved_with)+'</span>'
           +tempChip(p.resolved_with)+'&nbsp;님과 해결됐어요</div>':'')
-      +(p.coords?'<div class="rv-title">'+ic('building-2')+' '+locLbl+'의 거리 모습 <small>카카오 로드뷰</small></div><div class="rv-box" id="det-rv"></div>':'')
+      +(p.coords?'<div class="rv-title">'+ic('building-2')+' '+locLbl+'의 거리 모습 <small>네이버 거리뷰</small></div><div class="rv-box" id="det-rv"></div>':'')
       +(p.coords?'<div class="det-map-wrap"><div class="det-map-addr">'+ic('map-pin')+' '+esc(p.coords.addr)+(p.coords.detail?'<br>'+ic('building-2')+' '+esc(p.coords.detail):'')+'</div><div id="det-map"></div></div>':'')
       +thanksRowHtml(p)
       +(isMine&&p.status==='active'?'<div class="det-actions" style="border-top:none;padding-top:0"><button class="ai-find-btn" style="margin-bottom:0" onclick="openAiFromPost('+id+')">'+ic('search')+' '+aimLabel(p.type)+'</button></div>':'')
       +(revTo?'<div class="det-actions" style="border-top:none;padding-top:0"><button class="rev-cta" data-nm="'+esc(revTo)+'" onclick="openReview('+id+',this.dataset.nm)">'+ic('star')+' @'+esc(revTo)+' 님에게 매너 평가 남기기</button></div>':'')
       +'<div class="det-actions">'+actBtns+'</div>'
     +'</div>';
+  var wasOpen=document.getElementById('det-ov').classList.contains('on');
   document.getElementById('det-ov').classList.add('on');
+  if(!wasOpen){
+    document.getElementById('det-scroll').scrollTop=0;
+    // 휴대폰 뒤로가기로 게시물만 닫히게 (앱을 떠나지 않도록)
+    try{if(!(history.state&&history.state.det))history.pushState({det:id},'');}catch(e){}
+  }
   document.querySelector('.fab-wrap').style.display='none';
   if(p.coords) setTimeout(function(){initDetMap(p.coords.lat,p.coords.lng);mountRoadview(document.getElementById('det-rv'),p.coords.lat,p.coords.lng,p.location);},80);
   render();
 }
+var _detBack=false;
 function closeDet(){
+  var open=document.getElementById('det-ov').classList.contains('on');
+  // 게시물을 열 때 쌓은 기록을 되돌린다. 바로 닫고, 뒤늦게 오는 popstate 는 무시한다
+  if(open&&history.state&&history.state.det){_detBack=true;try{history.back();}catch(e){_detBack=false;}}
+  closeDetNow();
+}
+window.addEventListener('popstate',function(){
+  if(_detBack){_detBack=false;return;}
+  if(document.getElementById('det-ov').classList.contains('on'))closeDetNow();   // 휴대폰 뒤로가기
+});
+function closeDetNow(){
   document.getElementById('det-ov').classList.remove('on');
   var busy=['profile-scr','ai-scr','notif-scr'].some(function(id){return document.getElementById(id).classList.contains('on');});
   if(!busy) document.querySelector('.fab-wrap').style.display='';
 }
-function openMenu(){
-  var s=ST.me||'';
-  document.getElementById('menu-av').textContent=s.charAt(0).toUpperCase();
-  document.getElementById('menu-nm').textContent=s;
-  document.getElementById('menu-univ').innerHTML=ic('map-pin')+' '+esc(ST.univ||'')+'<span class="mi">'+ic('thermometer')+'매너온도 '+mannerOf(s).temp.toFixed(1)+'°C</span>';
-  document.getElementById('menu-tier').innerHTML=tierBadge(s,true);
-  document.getElementById('menu-ov').classList.add('on');
+var APP_VERSION='1.0.0 (2026.12.06)';
+async function openMenu(){
+  renderSettings();
+  document.getElementById('set-scr').classList.add('on');
+  document.getElementById('set-body').scrollTop=0;
   document.querySelector('.fab-wrap').style.display='none';
+  if(DEMO&&!ST.account){ST.account={student_id:'20260000 (데모)',email:'demo@suwon.ac.kr'};renderSettings();}
+  if(API&&API.account&&!ST.account){try{ST.account=await API.account();renderSettings();}catch(e){}}
+}
+function themeMode(){var t=null;try{t=localStorage.getItem('cjd2_theme');}catch(e){}return t==='dark'||t==='light'?t:'system';}
+function setThemeMode(m){
+  try{if(m==='system')localStorage.removeItem('cjd2_theme');else localStorage.setItem('cjd2_theme',m);}catch(e){}
+  applyTheme(m==='system'?null:m);renderSettings();
+}
+function renderSettings(){
+  var me=ST.me||'',acc=ST.account||{},tm=themeMode(),seg=function(k,l){return '<button class="'+(tm===k?'on':'')+'" onclick="event.stopPropagation();setThemeMode(\''+k+'\')">'+l+'</button>';};
+  var row=function(label,onclick,val,cls){return '<button class="set-row'+(cls?' '+cls:'')+'"'+(onclick?' onclick="'+onclick+'"':'')+'><span class="lbl">'+label+'</span>'+(val!=null?'<span class="val">'+val+'</span>':'')+'</button>';};
+  var h='<div class="set-me" onclick="closeMenu();openProfile(ST.me)"><div class="set-av">'+esc(me.charAt(0).toUpperCase())+'</div><div class="set-me-b">'
+    +'<div class="set-me-n">'+esc(me)+tierBadge(me,true)+'</div>'
+    +'<div class="set-me-s"><span class="mi">'+ic('map-pin')+esc(ST.univ||'수원대학교')+'</span><span class="mi">'+ic('thermometer')+'매너온도 '+mannerOf(me).temp.toFixed(1)+'°C</span></div></div><span class="arr">›</span></div>';
+  h+='<div class="set-sec"><div class="set-h">계정</div>'
+    +'<div class="set-row static"><span class="lbl">아이디(학번)</span><span class="val">'+esc(acc.student_id||'-')+'</span></div>'
+    +'<div class="set-row static"><span class="lbl">학교 이메일</span><span class="val">'+esc(acc.email||'-')+'</span></div>'
+    +'<div class="set-row static"><span class="lbl">이메일 인증</span><span class="val" style="color:var(--ok)">'+(DEMO?'데모':'인증 완료')+'</span></div>'
+    +row('비밀번호 변경','openPwChange()')
+    +row('내 프로필 · 게시물','closeMenu();openProfile(ST.me)')+'</div>';
+  h+='<div class="set-sec"><div class="set-h">앱 설정</div>'
+    +'<div class="set-row static"><span class="lbl">다크 모드</span><span class="set-seg">'+seg('system','시스템')+seg('light','라이트')+seg('dark','다크')+'</span></div>'
+    +row('알림 설정','closeMenu();openNotifSet()',(ST.notif?NOTIF_KINDS.filter(function(k){return notifOn(k[0]);}).length+'/4 켜짐':null))
+    +row('앱 데이터 정리','clearAppData()','알림 기록·보기 설정')+'</div>';
+  h+='<div class="set-sec"><div class="set-h">이용 안내</div>'
+    +row('문의하기<span class="menu-dot" id="menu-dot"></span>','closeMenu();openSupport()','고객센터')
+    +row('서비스 이용약관',"closeMenu();openPolicy('terms')")
+    +row('개인정보 처리방침',"closeMenu();openPolicy('privacy')")
+    +row('사진·채팅 저장 안내',"closeMenu();openPolicy('content')")+'</div>';
+  h+='<div class="set-sec"><div class="set-h">기타</div>'
+    +row('정보 동의 내역','closeMenu();openConsentInfo()')
+    +row('회원 탈퇴','requestWithdraw()')
+    +row('로그아웃','confirmLogout()',null,'danger')+'</div>'
+    +'<div class="set-foot">찾았대 · 수원대학교 데이터과학부 팀 찾아조<br>문의 findappusw@gmail.com</div>';
+  document.getElementById('set-body').innerHTML=h;
+  syncSupportDot();
+}
+async function clearAppData(){
+  if(!await appConfirm({title:'앱 데이터를 정리할까요?',body:'이 기기에 저장된 알림 기록과 보기 설정(목록/지도)을 지워요. 게시물·채팅·계정은 그대로예요.',ok:'정리',icon:'trash-2'}))return;
+  try{Object.keys(localStorage).forEach(function(k){if(/^cjd2_(notif_|view|lastUniv)/.test(k))localStorage.removeItem(k);});}catch(e){}
+  ST.notif=loadNotif();ST.notif.lastMax=ST.posts.reduce(function(m,p){return Math.max(m,+p.id||0);},0);ST.notif.seenLikes=null;ST.notif.seenReviews=null;
+  detectLikes(ST.posts,true);detectReviews(true);saveNotif();syncBell();renderSettings();toast('앱 데이터를 정리했어요');
+}
+async function confirmLogout(){
+  if(!await appConfirm({title:'로그아웃할까요?',body:'이 기기의 푸시 알림도 함께 꺼져요.',ok:'로그아웃',danger:true,icon:'user'}))return;
+  doLogout();
+}
+async function requestWithdraw(){
+  if(!await appConfirm({title:'회원 탈퇴를 요청할까요?',body:'고객센터로 탈퇴 요청을 보내면 팀이 확인 후 계정과 개인정보를 지체 없이 삭제해요. 올린 글과 채팅은 앱에서 먼저 지울 수 있어요.',ok:'탈퇴 요청 작성',danger:true,icon:'user'}))return;
+  closeMenu();openSupport();setSpKind('other');
+  var b=document.getElementById('sp-body');b.value='회원 탈퇴를 요청합니다. (아이디: '+((ST.account&&ST.account.student_id)||ST.me)+')';
+  document.getElementById('sp-cnt').textContent=b.value.length;b.focus();
+}
+function openConsentInfo(){
+  var c=(ST.account&&ST.account.consent)||null;
+  var names={terms:'서비스 이용약관',privacy:'개인정보 수집·이용',content:'게시물 사진·채팅 저장'};
+  POLICY_DOCS.consent={title:'정보 동의 내역',short:'동의 내역',html:c
+    ?'<div class="pl-meta">가입할 때 동의한 내용이에요.</div><div class="pl-tbl"><table><tr><th>항목</th><th>상태</th></tr>'
+      +['terms','privacy','content'].map(function(k){return '<tr><td>'+names[k]+'</td><td>'+((c.items||[]).indexOf(k)>-1?'동의함':'—')+'</td></tr>';}).join('')
+      +'</table></div><p>약관 버전 '+esc(c.version||'-')+' · 동의 시각 '+esc(c.at?fdt(c.at):'-')+'</p><h3>동의 철회</h3><p>필수 항목 동의를 철회하면 서비스를 이용할 수 없어 회원 탈퇴로 처리돼요. 내 정보 › 회원 탈퇴에서 요청할 수 있어요.</p>'
+    :'<p>이 계정의 동의 기록을 불러오지 못했어요. 2026-12-05 이전에 가입한 계정은 기록이 없을 수 있어요. 필요하면 고객센터로 문의해 주세요.</p><h3>동의 철회</h3><p>내 정보 › 회원 탈퇴에서 요청할 수 있어요.</p>'};
+  openPolicy('consent');
+}
+function openPwChange(){
+  if(DEMO){toast('데모 모드에서는 비밀번호를 바꿀 수 없어요');return;}
+  ['pw-cur','pw-new','pw-new2'].forEach(function(id){document.getElementById(id).value='';});
+  document.getElementById('pw-err').classList.remove('on');
+  document.getElementById('pw-ov').classList.add('on');setTimeout(function(){document.getElementById('pw-cur').focus();},30);
+}
+function closePwChange(){document.getElementById('pw-ov').classList.remove('on');}
+async function submitPwChange(){
+  var cur=document.getElementById('pw-cur').value,a=document.getElementById('pw-new').value,b=document.getElementById('pw-new2').value,er=document.getElementById('pw-err');
+  er.classList.remove('on');
+  if(!cur){er.textContent='현재 비밀번호를 입력해 주세요.';er.classList.add('on');return;}
+  if(a===cur){er.textContent='새 비밀번호가 현재 비밀번호와 같아요.';er.classList.add('on');return;}
+  if(a.length<6){er.textContent='비밀번호는 6자 이상이어야 해요.';er.classList.add('on');return;}
+  if(a!==b){er.textContent='비밀번호가 일치하지 않습니다.';er.classList.add('on');return;}
+  if(!API.changePassword){er.textContent='지금은 바꿀 수 없어요. 로그아웃 후 비밀번호 찾기를 이용해 주세요.';er.classList.add('on');return;}
+  setBusy('pw-btn',true);
+  try{await API.changePassword(cur,a);closePwChange();toast('비밀번호를 바꿨어요');}
+  catch(e){er.textContent=e.msg||'비밀번호를 바꾸지 못했어요.';er.classList.add('on');}
+  finally{setBusy('pw-btn',false);}
 }
 function closeMenu(){
-  document.getElementById('menu-ov').classList.remove('on');
+  document.getElementById('set-scr').classList.remove('on');
   var anyOpen=document.getElementById('chat-scr').classList.contains('on')
     ||document.getElementById('chatlist-scr').classList.contains('on')
     ||document.getElementById('profile-scr').classList.contains('on')
@@ -2478,6 +2683,8 @@ function closeMenu(){
     ||document.getElementById('ai-scr').classList.contains('on')
     ||document.getElementById('notif-scr').classList.contains('on')
     ||document.getElementById('report-scr').classList.contains('on')
+    ||document.getElementById('notifset-scr').classList.contains('on')
+    ||document.getElementById('policy-scr').classList.contains('on')
     ||document.getElementById('det-ov').classList.contains('on')
     ||document.getElementById('reg-ov').classList.contains('on');
   if(!anyOpen) document.querySelector('.fab-wrap').style.display='';
@@ -2494,8 +2701,9 @@ function closeChatList(){
 }
 // 어느 화면에서든 로고를 누르면: 열린 화면을 모두 닫고 홈으로
 function goHomeAll(){
+  if(!ST.me){closePolicy();return;}   // 로그인 전(가입 화면에서 약관을 연 경우)은 약관만 닫는다
   if(document.getElementById('chat-scr').classList.contains('on'))closeChat();
-  ['chatlist-scr','profile-scr','support-scr','notif-scr','ai-scr','report-scr','policy-scr','menu-ov','det-ov','reg-ov']
+  ['chatlist-scr','profile-scr','support-scr','notif-scr','notifset-scr','ai-scr','report-scr','policy-scr','set-scr','det-ov','reg-ov']
     .forEach(function(id){var el=document.getElementById(id);if(el)el.classList.remove('on');});
   document.querySelector('.fab-wrap').style.display='';
   goHome();
@@ -2730,7 +2938,7 @@ async function toggleLike(id){
   openDet(id);
 }
 async function deletePost(id){
-  if(!confirm('게시물을 삭제할까요?'))return;
+  if(!await appConfirm({title:'게시물을 삭제할까요?',body:'삭제하면 되돌릴 수 없어요. 사진과 채팅방도 함께 지워져요.',ok:'삭제',danger:true}))return;
   try{await API.deletePost(id);}catch(e){toast(e.msg);return;}
   ST.posts=ST.posts.filter(function(x){return x.id!==id;});
   ST.roomList=(ST.roomList||[]).filter(function(r){return r.post_id!==id;});
@@ -2811,6 +3019,7 @@ async function doChat(id){
 function openRoom(rid){
   var room=(ST.roomList||[]).find(function(r){return r.id===rid;});
   if(room)showRoom(room);
+  if(ST.notif){var ch=false;ST.notif.items.forEach(function(x){if(x.kind==='chat'&&x.room===rid&&!x.read){x.read=true;ch=true;}});if(ch){saveNotif();syncBell();}}
 }
 async function showRoom(room){
   var p=ST.posts.find(function(x){return x.id===room.post_id;});
@@ -2823,10 +3032,53 @@ async function showRoom(room){
   scr.dataset.rid=room.id;
   ST.rooms[room.id]={id:room.id,post_id:room.post_id,other:room.other,role:room.role,msgs:[],after:0,otherRead:0};
   renderChat(room.id,true);
+  renderTradeBar();
   scr.classList.add('on');
   stopChatPoll();
   await pollChat(true);
   _chatPoll=setInterval(function(){if(!document.hidden)pollChat(false);},API.watch?10000:CHAT_POLL_MS);
+}
+// ── 채팅방 거래 바: 상태 변경(거래 완료) → 상대를 거래 상대로 자동 지정 → 매너 평가 ──
+function curTrade(){
+  var R=ST.rooms[curRoomId()];if(!R)return null;
+  var p=ST.posts.find(function(x){return x.id===R.post_id;});
+  return p?{R:R,p:p}:null;
+}
+function renderTradeBar(){
+  var el=document.getElementById('trade-bar');if(!el)return;
+  var t=curTrade();if(!t){el.hidden=true;return;}
+  var R=t.R,p=t.p,owner=R.role==='owner',h='';
+  var other=R.other,revTo=pendingReviewTarget(p);
+  var withOther=owner?p.resolved_with===other:p.resolved_with===ST.me;
+  if(p.status==='active'){
+    if(owner){
+      h='<div class="tb-t">'+ic('handshake')+' <span>@'+esc(other)+' 님과 물건을 주고받았나요?</span></div>'
+        +'<button class="tb-btn" onclick="tradeDone()">거래 완료로 바꾸기</button>';
+    }else{
+      h='<div class="tb-t tb-sub">'+ic('handshake')+' <span>물건을 주고받으면 글쓴이가 거래 완료로 바꿔요. 그 뒤 서로 매너 평가를 남길 수 있어요.</span></div>';
+    }
+  }else{
+    var who=p.resolved_with?(p.resolved_with===ST.me?'나':'@'+p.resolved_with):'';
+    h='<div class="tb-t">'+ic('check')+' <span>거래 완료'+(who?' · '+esc(who)+(p.resolved_with===ST.me?'와':' 님과')+' 해결':'')+'</span></div>';
+    if(withOther&&revTo===other)h+='<button class="tb-btn" data-to="'+esc(other)+'" onclick="openReview('+p.id+',this.dataset.to)">'+ic('star')+' 매너 평가 남기기</button>';
+    else if(withOther&&hasReviewed(p.id,ST.me,other))h+='<span class="tb-done">평가 완료</span>';
+    if(owner)h+='<button class="tb-link" onclick="tradeUndo()">진행 중으로 되돌리기</button>';
+  }
+  el.innerHTML=h;el.hidden=false;
+}
+async function tradeDone(){
+  var t=curTrade();if(!t||t.R.role!=='owner')return;
+  if(!await appConfirm({title:'거래 완료로 바꿀까요?',body:'@'+t.R.other+' 님과 거래한 것으로 처리하고 글을 ‘해결됨’으로 바꿔요. 이어서 매너 평가를 남길 수 있어요.',ok:'거래 완료',icon:'handshake'}))return;
+  try{replacePost(await API.setStatus(t.p.id,'resolved',t.R.other));}catch(e){toast(e.msg||'상태를 바꾸지 못했어요');return;}
+  render();renderTradeBar();
+  toast('거래 완료! @'+t.R.other+' 님에게 매너 평가를 남겨 주세요');
+  if(!hasReviewed(t.p.id,ST.me,t.R.other))openReview(t.p.id,t.R.other);
+}
+async function tradeUndo(){
+  var t=curTrade();if(!t||t.R.role!=='owner')return;
+  if(!await appConfirm({title:'진행 중으로 되돌릴까요?',body:'글이 다시 ‘찾는 중/보관 중’으로 보이고, 거래 상대 지정이 풀려요.',ok:'되돌리기'}))return;
+  try{replacePost(await API.setStatus(t.p.id,'active'));}catch(e){toast(e.msg||'상태를 바꾸지 못했어요');return;}
+  render();renderTradeBar();toast('진행 중으로 바꿨어요');
 }
 // 열린 방의 새 메시지를 받아 붙이고 읽음 처리
 async function pollChat(first){
@@ -2905,7 +3157,7 @@ function closeChat(){
 }
 
 async function leaveChat(){
-  if(!confirm('채팅방을 나갈까요? 상대가 새 메시지를 보내면 다시 보여요.'))return;
+  if(!await appConfirm({title:'채팅방을 나갈까요?',body:'목록에서 사라져요. 상대가 새 메시지를 보내면 다시 보여요.',ok:'나가기',danger:true}))return;
   var rid=curRoomId();
   try{await API.leave(rid);}catch(e){toast(e.msg);return;}
   ST.roomList=(ST.roomList||[]).filter(function(r){return r.id!==rid;});
@@ -2975,9 +3227,58 @@ function whenKakao(fn){
   else if(_kakaoState==='loading')_kakaoWait.push(fn);
   else fn(false);
 }
-// 좌표에서 100m 안의 가장 가까운 로드뷰를 상자에 띄우고 그 지점을 바라보게 한다. 약관에 따라 화면에만 띄우고 이미지는 저장하지 않는다.
+// ── 네이버 거리뷰 (캠퍼스 안 2024~2026년 촬영, 카카오는 2011년). Client ID 는 콘솔에 등록한 주소(/262ac22016103/)에서만 동작하는 공개 키 ──
+var NAVER_KEYS={'ahnbi4.suwon.ac.kr':'efcmt1jhzf'};
+var NAVER_KEY=NAVER_KEYS[location.hostname]||'';
+var _naverState=NAVER_KEY?'idle':'none',_naverWait=[];
+window.navermap_authFailure=function(){_naverState='failed';_naverWait.splice(0).forEach(function(f){f(false);});};   // 인증 실패 → 카카오로
+function loadScript2(src){return new Promise(function(ok,no){var s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s);});}
+// 필요할 때 한 번만 불러온다 (지도 모듈 → 거리뷰 모듈 순서. 거리뷰 모듈을 따로 불러야 동적으로 넣어도 동작한다)
+function whenNaver(fn){
+  if(_naverState==='ready')return fn(true);
+  if(_naverState==='failed'||_naverState==='none')return fn(false);
+  _naverWait.push(fn);
+  if(_naverState==='loading')return;
+  _naverState='loading';
+  loadScript2('https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId='+NAVER_KEY)
+    .then(function(){return loadScript2('https://oapi.map.naver.com/openapi/v3/maps-panorama.js');})
+    .then(function(){if(_naverState==='loading'){_naverState=(window.naver&&naver.maps&&naver.maps.Panorama)?'ready':'failed';}_naverWait.splice(0).forEach(function(f){f(_naverState==='ready');});})
+    .catch(function(){_naverState='failed';_naverWait.splice(0).forEach(function(f){f(false);});});
+}
+function rvBearing(fromLat,fromLng,toLat,toLng){var dx=toLng-fromLng,dy=toLat-fromLat;return (Math.atan2(dx*Math.cos(toLat*Math.PI/180),dy)*180/Math.PI+360)%360;}
+// 좌표 근처의 거리뷰를 상자에 띄우고 그 지점을 바라보게 한다. 네이버 → 없으면 카카오. 화면에만 띄우고 이미지는 저장하지 않는다.
 function mountRoadview(box,lat,lng,label){
   if(!box)return;
+  var seq=(box._rvSeq=(box._rvSeq||0)+1);
+  box.innerHTML='<div class="rv-empty"><span>거리뷰 불러오는 중…</span></div>';
+  whenNaver(function(ok){
+    if(box._rvSeq!==seq)return;
+    if(!ok)return mountKakaoRoadview(box,lat,lng,label);
+    var done=false,fallback=function(){if(done)return;done=true;if(box._rvSeq===seq)mountKakaoRoadview(box,lat,lng,label);};
+    try{
+      box.innerHTML='<div class="rv"></div><div class="rv-cap">네이버 거리뷰 · '+esc(label||'핀 주변')+' · 드래그해서 둘러보기</div>';
+      var pos=new naver.maps.LatLng(lat,lng);
+      var pano=new naver.maps.Panorama(box.firstChild,{position:pos,pov:{pan:0,tilt:0,fov:100},aroundControl:true,zoomControl:false,logoControl:true});
+      naver.maps.Event.addListener(pano,'pano_status',function(st){if(st!=='OK')fallback();});
+      naver.maps.Event.addListener(pano,'pano_changed',function(){
+        if(done)return;done=true;
+        try{
+          var at=pano.getPosition(),loc=pano.getLocation()||{};
+          if(at){
+            var far=naver.maps.LatLng&&at.lat?Math.hypot((at.lat()-lat)*111000,(at.lng()-lng)*88000):0;
+            if(far>150){done=false;return fallback();}   // 너무 먼 곳의 사진이면 카카오로
+            pano.setPov({pan:rvBearing(at.lat(),at.lng(),lat,lng),tilt:0,fov:100});
+          }
+          new naver.maps.Marker({position:pos,map:pano});
+          var d=(loc.photodate||'').slice(0,7).replace('-','.');
+          var cap=box.querySelector('.rv-cap');if(cap&&d)cap.textContent='네이버 거리뷰 · '+(label||'핀 주변')+' · '+d+' 촬영';
+        }catch(e){}
+      });
+      setTimeout(fallback,7000);
+    }catch(e){fallback();}
+  });
+}
+function mountKakaoRoadview(box,lat,lng,label){
   box.innerHTML='<div class="rv-empty"><span>로드뷰 불러오는 중…</span></div>';
   whenKakao(function(ok){
     if(!ok||!window.kakao){box.innerHTML='<div class="rv-empty">'+ic('building-2')+'<span>이 주소에서는 로드뷰를 쓸 수 없어요</span></div>';return;}
@@ -2985,7 +3286,7 @@ function mountRoadview(box,lat,lng,label){
       var pos=new kakao.maps.LatLng(lat,lng);
       new kakao.maps.RoadviewClient().getNearestPanoId(pos,100,function(panoId){
         if(panoId===null){box.innerHTML='<div class="rv-empty">'+ic('map-pin')+'<span>이 위치 100m 안에는 로드뷰가 없어요</span></div>';return;}
-        box.innerHTML='<div class="rv"></div><div class="rv-cap">카카오 로드뷰 · '+esc(label||'핀 주변')+' · 드래그해서 둘러보기</div>';
+        box.innerHTML='<div class="rv"></div><div class="rv-cap">카카오 로드뷰(옛 사진일 수 있어요) · '+esc(label||'핀 주변')+' · 드래그해서 둘러보기</div>';
         var rv=new kakao.maps.Roadview(box.firstChild,{panoId:panoId});
         kakao.maps.event.addListener(rv,'init',function(){
           var pano=rv.getPosition(), dx=lng-pano.getLng(), dy=lat-pano.getLat();
@@ -3167,7 +3468,7 @@ function renderMap(ps){
   document.getElementById('all-map-legend').innerHTML=
     what+' 핀 '+_mapPosts.length+'개'
     +(ST.tab==='all'&&_mapPosts.length?' (<span class="lg-dot" style="background:var(--warn)"></span>분실 '+lost+' <span class="lg-dot" style="background:var(--info)"></span>습득 '+found+')':'')
-    +' · <span class="lg-dot" style="background:var(--brand)"></span>학교 · 파란 선은 로드뷰로 볼 수 있는 길'
+    +' · <span class="lg-dot" style="background:var(--brand)"></span>학교'
     +(noPin?'<br>위치가 없는 글 '+noPin+'개는 목록에서만 보여요':'')
     +(ps.length?'':'<br>조건에 맞는 게시물이 없어요');
   if(_allMapFailed){mapUnavailable('all-map');return;}
@@ -3179,7 +3480,6 @@ function renderMap(ps){
       if(!ok){_allMapFailed=true;mapUnavailable('all-map');return;}
       _allMap=newNearMap('all-map',CAMPUS,5);
       if(!_allMap){_allMapFailed=true;mapUnavailable('all-map');return;}
-      _allMap.addOverlayMapTypeId(kakao.maps.MapTypeId.ROADVIEW);
       var school=pinHtml('pin-school','school'); school.title='수원대학교 (학생회관)';
       new kakao.maps.CustomOverlay({position:new kakao.maps.LatLng(CAMPUS_PIN.lat,CAMPUS_PIN.lng),content:school,yAnchor:0.5,map:_allMap});
       if(ST.view==='map')drawAllPins();
@@ -3459,6 +3759,24 @@ async function submitPost(){
 }
 var _submitting=false;
 
+// 앱 확인창: await appConfirm({title, body, ok, danger, icon}) → true/false
+var _cfResolve=null;
+function appConfirm(o){
+  o=typeof o==='string'?{title:o}:(o||{});
+  if(_cfResolve)_cfResolve(false);
+  document.getElementById('cf-title').textContent=o.title||'계속할까요?';
+  document.getElementById('cf-body').textContent=o.body||'';
+  document.getElementById('cf-body').hidden=!o.body;
+  var ic=document.getElementById('cf-ic');ic.className='cf-ic'+(o.danger?' danger':'');ic.innerHTML=ic_(o.icon||(o.danger?'trash-2':'check'));
+  var y=document.getElementById('cf-yes');y.textContent=o.ok||'확인';y.className='cf-yes'+(o.danger?' danger':'');
+  document.getElementById('cf-ov').classList.add('on');
+  setTimeout(function(){y.focus();},30);
+  return new Promise(function(res){_cfResolve=res;});
+}
+function ic_(n){return ic(n);}
+function cfAnswer(v){document.getElementById('cf-ov').classList.remove('on');var r=_cfResolve;_cfResolve=null;if(r)r(v);}
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&document.getElementById('cf-ov').classList.contains('on'))cfAnswer(false);});
+
 function toast(msg){
   var el=document.getElementById('toast');
   if(!msg)console.error('toast: 빈 메시지 (원인 오류는 위 콘솔 참고)');
@@ -3475,6 +3793,7 @@ function loadScript(src){
 }
 
 // ── 초기화 ──
+swInit();
 (async function(){
   document.getElementById('su-dom').textContent='@'+SCHOOL_EMAIL_DOMAIN;
   document.getElementById('fg-dom').textContent='@'+SCHOOL_EMAIL_DOMAIN;
@@ -3517,6 +3836,7 @@ function applyTheme(t){
   if(sw)sw.classList.toggle('on',!!dark);
   if(lb)lb.textContent=dark?'ON':'OFF';
   if(row){row.setAttribute('aria-checked',String(!!dark));var ico=row.querySelector('.menu-item-icon');if(ico)ico.innerHTML=ic(dark?'sun':'moon');}
+  if(document.getElementById('set-scr')&&document.getElementById('set-scr').classList.contains('on'))renderSettings();
 }
 function toggleTheme(){
   var cur=document.documentElement.getAttribute('data-theme');
@@ -4077,13 +4397,83 @@ function renderAi(){
 // 앱을 닫아 둔 사이 올라온 글은 다시 열 때 마지막으로 본 글 번호 이후 글을 검사해 알린다. (서버 푸시는 없음)
 var _postPoll=null,_refreshing=false,_mtType='lost';
 function notifKey(){return 'cjd2_notif_'+(ST.me||'');}
-function loadNotif(){try{var j=JSON.parse(localStorage.getItem(notifKey())||'null');if(j&&Array.isArray(j.items)){j.mute=j.mute||{};return j;}}catch(e){}return {items:[],lastMax:null,alert:true,mute:{}};}
+function loadNotif(){
+  var d={items:[],lastMax:null,alert:true,mute:{},prefs:{chat:true,like:true,review:true},chatSeen:{},seenLikes:null,seenReviews:null};
+  try{var j=JSON.parse(localStorage.getItem(notifKey())||'null');if(j&&Array.isArray(j.items)){Object.keys(d).forEach(function(k){if(j[k]===undefined)j[k]=d[k];});return j;}}catch(e){}
+  return d;
+}
+// 알림 종류: match(유사도 매칭) · chat(1:1 채팅) · like(관심 등록) · review(매너 평가)
+var NOTIF_KINDS=[['chat','1:1 채팅','새 메시지가 오면 알려 드려요','message-circle'],
+                 ['match','유사도 매칭','내 글과 비슷한 글이 올라오면 알려 드려요','search'],
+                 ['like','관심 등록','누군가 내 글에 관심(하트)을 누르면 알려 드려요','heart'],
+                 ['review','매너 평가','거래 상대가 나에게 매너 평가를 남기면 알려 드려요','star']];
+function notifOn(kind){if(!ST.notif)return true;return kind==='match'?ST.notif.alert!==false:(ST.notif.prefs||{})[kind]!==false;}
+function setNotifOn(kind,on){
+  if(!ST.notif)ST.notif=loadNotif();
+  if(kind==='match')ST.notif.alert=on;else ST.notif.prefs[kind]=on;
+  saveNotif();syncPushPrefs();
+}
+// 알림 하나 추가 (같은 id 는 한 번만). quiet=앱을 열 때 몰아서 찾은 경우(토스트 없음)
+function addNotif(item,quiet){
+  if(!ST.notif||!notifOn(item.kind))return false;
+  if(ST.notif.items.some(function(x){return x.id===item.id;}))return false;
+  item.at=item.at||new Date().toISOString();item.read=false;
+  ST.notif.items.unshift(item);if(ST.notif.items.length>60)ST.notif.items.length=60;
+  saveNotif();syncBell();
+  if(!quiet)toast(notifText(item,true));
+  if(document.getElementById('notif-scr').classList.contains('on'))renderNotif();
+  return true;
+}
+function notifText(x,plain){
+  var b=function(t){return plain?t:'<b>'+esc(t)+'</b>';};
+  if(x.kind==='chat')return '@'+(plain?x.from:esc(x.from))+' 님: '+(plain?x.text:esc(x.text));
+  if(x.kind==='like')return '@'+(plain?x.from:esc(x.from))+' 님이 내 글 '+b(x.title)+'에 관심을 표시했어요';
+  if(x.kind==='review')return '@'+(plain?x.from:esc(x.from))+' 님이 매너 평가를 남겼어요'+(x.tags?': '+(plain?x.tags:esc(x.tags)):'');
+  return '내 '+(x.mineType==='lost'?'분실물':'습득물')+' '+b(x.mineTitle)+'과 비슷한 '+(x.mineType==='lost'?'습득물':'분실 글')+'이 올라왔어요: '+b(x.targetTitle);
+}
+// 새 채팅 메시지 → 알림 (그 방을 보고 있으면 제외)
+function detectChat(quiet){
+  if(!ST.notif)return;
+  var open=document.getElementById('chat-scr').classList.contains('on')?curRoomId():0;
+  (ST.roomList||[]).forEach(function(r){
+    if(!r.unread||!r.last||r.last.from===ST.me||r.id===open)return;
+    if((ST.notif.chatSeen[r.id]||0)>=r.last.id)return;
+    ST.notif.chatSeen[r.id]=r.last.id;
+    addNotif({id:'chat_'+r.last.id,kind:'chat',room:r.id,from:r.other,text:r.last.text||'사진을 보냈어요'},quiet);
+  });
+  saveNotif();
+}
+// 내 글에 새 관심(하트) → 알림. 처음에는 기준만 잡는다
+function detectLikes(list,quiet){
+  if(!ST.notif)return;
+  var first=!ST.notif.seenLikes;if(first)ST.notif.seenLikes={};
+  list.forEach(function(p){
+    if(p.author!==ST.me)return;
+    var now=(p.likes||[]).filter(function(n){return n&&n!==ST.me;}),seen=ST.notif.seenLikes[p.id]||[];
+    if(!first)now.forEach(function(n){if(seen.indexOf(n)<0)addNotif({id:'like_'+p.id+'_'+n,kind:'like',post:p.id,title:p.title,from:n},quiet);});
+    ST.notif.seenLikes[p.id]=now;
+  });
+  saveNotif();
+}
+// 나에게 온 새 매너 평가 → 알림
+function detectReviews(quiet){
+  if(!ST.notif)return;
+  var mine=(ST.reviews||[]).filter(function(r){return r.to_user===ST.me;});
+  var key=function(r){return String(r.id||(r.from_user+':'+r.post_id));};
+  if(!ST.notif.seenReviews){ST.notif.seenReviews=mine.map(key);saveNotif();return;}
+  mine.forEach(function(r){
+    var k=key(r);if(ST.notif.seenReviews.indexOf(k)>-1)return;
+    ST.notif.seenReviews.push(k);
+    addNotif({id:'review_'+k,kind:'review',from:r.from_user,post:r.post_id,tags:(r.good_tags||[]).slice(0,2).join(', ')},quiet);
+  });
+  saveNotif();
+}
 function postAlertOn(id){return !(ST.notif&&ST.notif.mute&&ST.notif.mute[id]);}
 // 글별 알림 켜기/끄기. 켤 때 전체 알림이 꺼져 있으면 함께 켠다(이 글만큼은 알려 달라는 뜻이므로)
 function setPostAlert(id,on){
   if(!ST.notif)ST.notif=loadNotif();
   if(on){delete ST.notif.mute[id];if(ST.notif.alert===false)ST.notif.alert=true;}else ST.notif.mute[id]=true;
-  saveNotif();
+  saveNotif();syncPushPrefs();
 }
 function applyPostAlertChoice(np,on){
   if(!np||np.id==null)return;
@@ -4107,7 +4497,10 @@ function initNotif(){
   var maxId=ST.posts.reduce(function(m,p){return Math.max(m,+p.id||0);},0);
   if(ST.notif.lastMax==null){ST.notif.lastMax=maxId;saveNotif();}          // 처음 쓸 때는 기존 글로 알림을 쏟지 않는다
   else checkNewMatches(ST.posts.filter(function(p){return +p.id>ST.notif.lastMax;}),true);
+  detectChat(true);detectLikes(ST.posts,true);detectReviews(true);
   syncBell();startPostPoll();
+  syncPushSub();
+  if(location.hash&&location.hash.length>1){var h=location.hash;try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}handleDeepLink(h);}
 }
 // 새로 올라온 글(fresh) 중 내 진행 중 글과 비슷한 것을 찾아 알림을 만든다. quiet=앱을 열 때 몰아서 검사한 경우
 function checkNewMatches(fresh,quiet){
@@ -4120,7 +4513,8 @@ function checkNewMatches(fresh,quiet){
       if(m.type===p.type)return;
       if(ST.notif.items.some(function(x){return x.mine===m.id&&x.target===p.id;}))return;
       var r=aimScore(m,p);if(!r.ok)return;
-      last={id:Date.now()+'_'+p.id+'_'+m.id,mine:m.id,mineTitle:m.title,mineType:m.type,target:p.id,targetTitle:p.title,score:r.total,at:new Date().toISOString(),read:false};
+      if(!notifOn('match'))return;
+      last={id:Date.now()+'_'+p.id+'_'+m.id,kind:'match',mine:m.id,mineTitle:m.title,mineType:m.type,target:p.id,targetTitle:p.title,score:r.total,at:new Date().toISOString(),read:false};
       ST.notif.items.unshift(last);made++;
     });
   });
@@ -4142,10 +4536,14 @@ async function refreshPosts(){
     var changed=fresh.length>0||list.length!==ST.posts.length||list.some(function(p,i){var o=ST.posts[i];return !o||o.id!==p.id||o.status!==p.status;});
     if(changed){ST.posts=list;fixSampleCoords();if(!document.getElementById('det-ov').classList.contains('on'))render();}
     if(fresh.length)checkNewMatches(fresh,false);
+    detectLikes(list,false);
+    if(!changed&&list.some(function(p){var o=ST.posts.find(function(x){return x.id===p.id;});return o&&(o.likes||[]).length!==(p.likes||[]).length;})){ST.posts=list;fixSampleCoords();if(!document.getElementById('det-ov').classList.contains('on'))render();}
+    await loadReviews();detectReviews(false);
+    if(document.getElementById('chat-scr').classList.contains('on'))renderTradeBar();
     if(changed&&ST.view==='match')renderMatch();
   }catch(e){}finally{_refreshing=false;}
 }
-function startPostPoll(){stopPostPoll();_postPoll=setInterval(function(){if(ST.me&&!document.hidden)refreshPosts();},45000);}
+function startPostPoll(){stopPostPoll();_postPoll=setInterval(function(){if(ST.me&&!document.hidden)refreshPosts();},30000);}
 function stopPostPoll(){if(_postPoll){clearInterval(_postPoll);_postPoll=null;}}
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&ST.me&&ST.notif)refreshPosts();});
 
@@ -4190,7 +4588,7 @@ function searchMatch(){
 }
 function toggleNotifAlert(){
   if(!ST.notif)ST.notif=loadNotif();
-  ST.notif.alert=ST.notif.alert===false;saveNotif();
+  ST.notif.alert=ST.notif.alert===false;saveNotif();syncPushPrefs();
   var sw=document.getElementById('mt-sw');if(sw){sw.classList.toggle('on',ST.notif.alert);sw.setAttribute('aria-checked',String(ST.notif.alert));}
   toast(ST.notif.alert?'비슷한 글이 올라오면 알려 드릴게요':'알림을 꺼 두었어요');
 }
@@ -4209,22 +4607,154 @@ function closeNotif(){
 }
 function renderNotif(){
   var items=ST.notif?ST.notif.items:[],el=document.getElementById('nf-body'),h='';
-  h+='<div class="nf-top"><div class="sp-h" style="margin:0">비슷한 글 알림 <span class="n">안 읽음 '+unreadNotif()+'</span></div>'+(items.length?'<button onclick="readAllNotif()">모두 읽음</button>':'')+'</div>';
+  h+='<div class="nf-top"><div class="sp-h" style="margin:0">알림 <span class="n">안 읽음 '+unreadNotif()+'</span></div>'
+    +'<div class="nf-acts">'+(items.length?'<button onclick="readAllNotif()">모두 읽음</button>':'')+'<button onclick="openNotifSet()">'+ic('menu')+' 설정</button></div></div>';
   if(!items.length){
-    h+='<div class="ai-empty">'+ic('bell')+'<div class="ai-empty-t">아직 알림이 없어요</div><div class="ai-empty-s">내 진행 중 글과 비슷한 글이 새로 올라오면 여기에 쌓여요.<br>글이 없다면 먼저 분실물이나 습득물을 등록해 주세요.</div></div>';
+    h+='<div class="ai-empty">'+ic('bell')+'<div class="ai-empty-t">아직 알림이 없어요</div><div class="ai-empty-s">새 채팅, 내 글과 비슷한 글, 관심 등록, 매너 평가가 오면 여기에 쌓여요.<br>받을 알림은 오른쪽 위 설정에서 고를 수 있어요.</div></div>';
   }else items.forEach(function(x){
-    var gone=!ST.posts.some(function(p){return p.id===x.target;});
-    h+='<div class="nf-item'+(x.read?'':' unread')+'" onclick="openNotifItem(\''+esc(x.id)+'\')"><div class="nf-ic">'+ic('search')+'</div><div class="nf-b">'
-      +'<div class="nf-t">내 '+(x.mineType==='lost'?'분실물':'습득물')+' <b>'+esc(x.mineTitle)+'</b>과 비슷한 '+(x.mineType==='lost'?'습득물':'분실 글')+'이 올라왔어요: <b>'+esc(x.targetTitle)+'</b></div>'
-      +'<div class="nf-m"><span>유사도 '+x.score+'</span><span>'+fdt(x.at)+'</span>'+(gone?'<span>지금은 볼 수 없는 글</span>':'')+'</div></div></div>';
+    var k=x.kind||'match',icn={chat:'message-circle',like:'heart',review:'star',match:'search'}[k]||'bell';
+    var gone=(k==='match'&&!ST.posts.some(function(p){return p.id===x.target;}))||(k==='like'&&!ST.posts.some(function(p){return p.id===x.post;}));
+    var lbl={chat:'1:1 채팅',like:'관심 등록',review:'매너 평가',match:'유사도 매칭'}[k];
+    h+='<div class="nf-item'+(x.read?'':' unread')+'" onclick="openNotifItem(\''+esc(x.id)+'\')"><div class="nf-ic nf-'+k+'">'+ic(icn)+'</div><div class="nf-b">'
+      +'<div class="nf-t">'+notifText(x,false)+'</div>'
+      +'<div class="nf-m"><span>'+lbl+'</span>'+(k==='match'?'<span>유사도 '+x.score+'</span>':'')+'<span>'+fdt(x.at)+'</span>'+(gone?'<span>지금은 볼 수 없는 글</span>':'')+'</div></div></div>';
   });
   el.innerHTML=h;
 }
-function openNotifItem(id){
+async function openNotifItem(id){
   var x=(ST.notif?ST.notif.items:[]).find(function(n){return n.id===id;});if(!x)return;
   x.read=true;saveNotif();syncBell();renderNotif();
-  if(ST.posts.some(function(p){return p.id===x.target;}))openDet(x.target);
+  var k=x.kind||'match';
+  if(k==='chat'){
+    if(!(ST.roomList||[]).some(function(r){return r.id===x.room;}))await refreshRooms();
+    if((ST.roomList||[]).some(function(r){return r.id===x.room;})){closeNotif();openRoom(x.room);}else toast('채팅방을 찾을 수 없어요');
+    return;
+  }
+  if(k==='review'){closeNotif();openProfile(ST.me);return;}
+  var pid=k==='like'?x.post:x.target;
+  if(ST.posts.some(function(p){return p.id===pid;}))openDet(pid);
   else toast('이 글은 삭제되었거나 더 볼 수 없어요');
+}
+// 푸시 알림·주소의 #chat=번호 / #post=번호 / #notif 로 바로 이동
+async function handleDeepLink(h){
+  if(!ST.me)return;
+  var m;
+  if((m=/#chat=(\d+)/.exec(h))){await refreshRooms();var rid=+m[1];if((ST.roomList||[]).some(function(r){return r.id===rid;}))openRoom(rid);return;}
+  if((m=/#post=(\d+)/.exec(h))){await refreshPosts();var pid=+m[1];if(ST.posts.some(function(p){return p.id===pid;}))openDet(pid);return;}
+  if(/#notif/.test(h)){await refreshRooms();openNotif();}
+}
+
+// ── 알림 설정 화면 ──
+function openNotifSet(){
+  renderNotifSet();
+  document.getElementById('notifset-scr').classList.add('on');
+  document.querySelector('.fab-wrap').style.display='none';
+}
+function closeNotifSet(){
+  document.getElementById('notifset-scr').classList.remove('on');
+  var busy=['chat-scr','chatlist-scr','profile-scr','support-scr','notif-scr'].some(function(id){return document.getElementById(id).classList.contains('on');});
+  if(!busy)document.querySelector('.fab-wrap').style.display='';
+  if(document.getElementById('notif-scr').classList.contains('on'))renderNotif();
+}
+function renderNotifSet(){
+  if(!ST.notif)ST.notif=loadNotif();
+  var st=pushStatus(),h='';
+  h+='<div class="sp-h" style="margin-top:0">휴대폰·컴퓨터 푸시 알림</div>'
+    +'<div class="ns-push"><div class="ns-push-t">'+ic('bell')+' '+st.label+'</div><div class="ns-push-s">'+st.desc+'</div>'
+    +(st.action?'<button class="sp-submit ns-btn" id="ns-push-btn" onclick="'+st.action+'()">'+st.button+'</button>':'')
+    +(st.on?'<button class="ns-link" onclick="testPush()">테스트 알림 보내기</button>':'')+'</div>';
+  h+='<div class="sp-h">받을 알림</div><div class="ns-list">';
+  NOTIF_KINDS.forEach(function(k){
+    var on=notifOn(k[0]);
+    h+='<div class="mt-toggle ns-row" role="switch" aria-checked="'+on+'" onclick="toggleNotifKind(\''+k[0]+'\')"><span class="ns-ic nf-'+k[0]+'">'+ic(k[3])+'</span>'
+      +'<div style="flex:1;min-width:0">'+k[1]+'<small>'+k[2]+'</small></div><span class="menu-onoff">'+(on?'ON':'OFF')+'</span><span class="sw'+(on?' on':'')+'"></span></div>';
+  });
+  h+='</div><div class="ai-foot">설정은 앱 안 알림(종 모양)과 푸시 알림에 함께 적용돼요. 유사도 매칭은 매칭 탭에서 글마다 따로 끌 수도 있어요.</div>';
+  document.getElementById('ns-body').innerHTML=h;
+}
+function toggleNotifKind(kind){
+  var on=!notifOn(kind);setNotifOn(kind,on);renderNotifSet();
+  toast(NOTIF_KINDS.filter(function(k){return k[0]===kind;})[0][1]+' 알림을 '+(on?'켰어요':'껐어요'));
+  if(kind==='match'){var sw=document.getElementById('mt-sw');if(sw){sw.classList.toggle('on',on);sw.setAttribute('aria-checked',String(on));}}
+}
+
+// ── 웹 푸시 (서비스 워커 + 서버 /api/push/*) ──
+var PUSH={reg:null,sub:null,busy:false};
+function pushSupported(){return ('serviceWorker' in navigator)&&('PushManager' in window)&&('Notification' in window);}
+function pushUsable(){return pushSupported()&&!DEMO&&USE_SUPABASE&&API&&!!API.token;}
+function isIOS(){return /iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);}
+function isStandalone(){return (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;}
+function pushStatus(){
+  if(DEMO||!USE_SUPABASE)return {label:'이 모드에서는 쓸 수 없어요',desc:'푸시 알림은 실제 서비스(로그인한 상태)에서만 동작해요. 앱 안 알림은 그대로 받을 수 있어요.'};
+  if(!pushSupported()){
+    if(isIOS()&&!isStandalone())return {label:'홈 화면에 추가하면 받을 수 있어요',desc:'아이폰은 Safari에서 공유 버튼 › 홈 화면에 추가를 한 뒤, 홈 화면의 찾았대 아이콘으로 열어야 푸시 알림을 켤 수 있어요(iOS 16.4 이상).'};
+    return {label:'이 브라우저는 푸시 알림을 지원하지 않아요',desc:'크롬·엣지·삼성 인터넷·사파리(최신)에서 열어 주세요.'};
+  }
+  if(Notification.permission==='denied')return {label:'알림이 차단되어 있어요',desc:'브라우저 주소창 왼쪽 자물쇠(사이트 설정)에서 알림을 ‘허용’으로 바꾼 뒤 다시 켜 주세요.'};
+  if(PUSH.sub)return {on:true,label:'이 기기에서 받는 중',desc:'앱을 꺼 둬도 아래에서 켠 알림이 이 기기로 와요.',action:'disablePush',button:'이 기기 푸시 끄기'};
+  return {label:'꺼져 있어요',desc:'켜면 앱을 닫아도 새 채팅·비슷한 글·관심 등록·매너 평가를 휴대폰·컴퓨터 알림으로 받아요.',action:'enablePush',button:'이 기기에서 푸시 알림 받기'};
+}
+function b64ToBytes(b){b=b.replace(/-/g,'+').replace(/_/g,'/');while(b.length%4)b+='=';var r=atob(b),a=new Uint8Array(r.length);for(var i=0;i<r.length;i++)a[i]=r.charCodeAt(i);return a;}
+async function pushPost(path,body,auth){
+  var h={'Content-Type':'application/json'};
+  if(auth){var t=await API.token();if(!t)throw {msg:'로그인이 필요해요'};h.Authorization='Bearer '+t;}
+  var r=await fetch('api/push/'+path,{method:'POST',headers:h,body:JSON.stringify(body||{})});
+  var j={};try{j=await r.json();}catch(e){}
+  if(!r.ok)throw {msg:(j&&j.detail)||'푸시 설정을 저장하지 못했어요'};
+  return j;
+}
+function pushPrefs(){return {chat:notifOn('chat'),match:notifOn('match'),like:notifOn('like'),review:notifOn('review'),muted:Object.keys((ST.notif&&ST.notif.mute)||{}).map(Number)};}
+async function swInit(){
+  if(!('serviceWorker' in navigator)||location.protocol!=='https:')return;
+  try{
+    PUSH.reg=await navigator.serviceWorker.register('sw.js');
+    try{PUSH.reg.update();}catch(e){}   // 서비스 워커가 바뀌었으면 바로 새 버전으로
+    if(PUSH.reg.pushManager)PUSH.sub=await PUSH.reg.pushManager.getSubscription();
+  }catch(e){console.warn('sw',e);}
+  navigator.serviceWorker.addEventListener('message',function(ev){
+    var d=ev.data||{};
+    if(d.type==='push'){
+      if(d.data&&d.data.tag==='test')toast('테스트 알림이 도착했어요. 알림이 안 보이면 기기의 방해 금지·알림 설정을 확인해 주세요');
+      refreshRooms();refreshPosts();
+    }
+    if(d.type==='open'&&d.url){var i=d.url.indexOf('#');if(i>-1)handleDeepLink(d.url.slice(i));}
+  });
+}
+async function enablePush(){
+  if(PUSH.busy)return;PUSH.busy=true;
+  try{
+    if(!pushUsable()){toast(pushStatus().label);return;}
+    var perm=await Notification.requestPermission();
+    if(perm!=='granted'){toast('알림 권한이 허용되지 않았어요');renderNotifSet();return;}
+    if(!PUSH.reg)PUSH.reg=await navigator.serviceWorker.register('sw.js');
+    await navigator.serviceWorker.ready;
+    var k=await (await fetch('api/push/key')).json();
+    if(!k.enabled||!k.key){toast('서버에서 푸시 알림을 아직 쓸 수 없어요');return;}
+    PUSH.sub=await PUSH.reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64ToBytes(k.key)});
+    await pushPost('subscribe',{subscription:PUSH.sub.toJSON(),prefs:pushPrefs()},true);
+    toast('이 기기에서 푸시 알림을 받아요');
+  }catch(e){toast(e&&e.msg?e.msg:'푸시 알림을 켜지 못했어요');console.warn(e);}
+  finally{PUSH.busy=false;if(document.getElementById('notifset-scr').classList.contains('on'))renderNotifSet();}
+}
+async function disablePush(){
+  try{
+    if(PUSH.sub){var ep=PUSH.sub.endpoint;await PUSH.sub.unsubscribe();PUSH.sub=null;await pushPost('unsubscribe',{endpoint:ep},false);}
+    toast('이 기기 푸시 알림을 껐어요');
+  }catch(e){toast('푸시 알림을 끄지 못했어요');}
+  renderNotifSet();
+}
+async function testPush(){
+  try{var r=await pushPost('test',{},true);toast(r.sent?'테스트 알림을 보냈어요. 잠시 뒤 알림이 와요':'보낼 기기를 찾지 못했어요. 푸시를 다시 켜 주세요');}
+  catch(e){toast(e.msg||'테스트 알림을 보내지 못했어요');}
+}
+// 로그인할 때마다 이 기기 구독을 지금 계정에 다시 묶는다
+async function syncPushSub(){
+  if(!PUSH.sub||!pushUsable())return;
+  try{await pushPost('subscribe',{subscription:PUSH.sub.toJSON(),prefs:pushPrefs()},true);}catch(e){}
+}
+async function syncPushPrefs(){
+  if(!PUSH.sub||!pushUsable())return;
+  try{await pushPost('prefs',{prefs:pushPrefs()},true);}catch(e){}
 }
 function readAllNotif(){if(!ST.notif)return;ST.notif.items.forEach(function(x){x.read=true;});saveNotif();syncBell();renderNotif();}
 // 데모 전용: 글을 등록하면 20초 뒤 '다른 사람'이 비슷한 반대 유형 글을 올린 것처럼 꾸며 알림 흐름을 보여 준다
@@ -4280,12 +4810,24 @@ var POLICY_DOCS={
     +'<li>접속·보안 기록: 최대 30일.</li></ul>'
     +'<h3>3. 저장 위치와 처리 위탁</h3><p>데이터는 Supabase(클라우드 데이터베이스·파일 저장소)와 수원대학교 실습 서버에 저장됩니다. 다음 기능은 외부 서비스로 데이터를 전송해 처리합니다.</p><ul>'
     +'<li><b>사진 AI 분석</b>(물품명 자동완성, 비슷한 글 사진 비교): 사진이 Cloudflare Workers AI에 전송되어 분석되며, 분석 결과(물품 종류·특징·사진 벡터)만 저장하고 외부에는 사진이 남지 않습니다.</li>'
-    +'<li><b>지도</b>: 위치 표시·주소 변환을 위해 좌표가 카카오 지도 API로 전송됩니다.</li>'
+    +'<li><b>지도·거리뷰</b>: 위치 표시·주소 변환을 위해 좌표가 카카오 지도 API로, 거리 모습(거리뷰)을 보여 주기 위해 좌표가 네이버 지도 API로 전송됩니다.</li>'
     +'<li><b>인증 메일</b>: 가입 인증 코드 발송을 위해 이메일 주소가 메일 발송 서비스(Brevo)에 전달됩니다.</li></ul>'
     +'<h3>4. 누가 볼 수 있나</h3><p>게시물은 가입한 수원대 구성원 모두에게 공개됩니다. 채팅은 그 방의 두 사람만 볼 수 있습니다. 찾았대 운영팀은 신고·문의 처리와 장애 대응에 필요한 경우에 한해 데이터베이스에서 내용을 확인할 수 있으며, 그 밖의 목적으로 열람하지 않습니다. 법령에 따른 요청 외에는 제3자에게 제공하지 않습니다.</p>'
     +'<h3>5. 이용자의 권리</h3><p>자신의 게시물·채팅은 앱에서 직접 수정·삭제할 수 있습니다. 개인정보 열람·정정·삭제, 동의 철회(계정 삭제)는 고객센터로 요청하면 처리합니다. 동의하지 않으면 가입할 수 없습니다.</p>'
     +'<h3>6. 안전 조치</h3><p>비밀번호 암호화 저장, 학교 이메일 인증, 행 단위 접근 제어(RLS)로 본인 데이터만 접근, 사진 파일 검증과 업로드 제한, 출처 검사와 호출 제한, 콘텐츠 보안 정책(CSP)을 적용하고 있습니다.</p>'
     +'<h3>7. 변경</h3><p>방침이 바뀌면 앱 안에서 다시 안내하고 필요한 경우 다시 동의를 받습니다.</p>'},
+  oss:{title:'오픈소스 라이선스',html:
+    '<div class="pl-meta">찾았대는 아래 오픈소스와 공개 서비스를 사용합니다. 각 저작권은 원저작자에게 있습니다.</div>'
+    +'<div class="pl-tbl"><table><tr><th>이름</th><th>용도</th><th>라이선스</th></tr>'
+    +'<tr><td>Lucide Icons</td><td>앱 아이콘</td><td>ISC</td></tr>'
+    +'<tr><td>supabase-js</td><td>데이터베이스·로그인 연결</td><td>MIT</td></tr>'
+    +'<tr><td>FastAPI · Uvicorn</td><td>AI 서버</td><td>MIT · BSD-3</td></tr>'
+    +'<tr><td>Hugging Face Transformers</td><td>CLIP 모델 실행</td><td>Apache-2.0</td></tr>'
+    +'<tr><td>OpenAI CLIP (ViT-B/32)</td><td>사진 분류</td><td>MIT</td></tr>'
+    +'<tr><td>Pillow</td><td>사진 처리</td><td>MIT-CMU</td></tr>'
+    +'<tr><td>pywebpush</td><td>푸시 알림 발송</td><td>MPL-2.0</td></tr>'
+    +'<tr><td>IBM Plex Sans KR · Gowun Batang</td><td>글꼴</td><td>SIL OFL 1.1</td></tr>'
+    +'</table></div><h3>외부 서비스</h3><ul><li>카카오 지도 API — 카카오 이용약관</li><li>네이버 지도 API(거리뷰) — 네이버 클라우드 플랫폼 이용약관</li><li>Cloudflare Workers AI — Cloudflare 이용약관</li><li>Supabase — Supabase 이용약관</li><li>Brevo — 메일 발송 서비스 약관</li></ul>'},
   content:{title:'게시물 사진·채팅 저장 안내',short:'사진·채팅 저장',html:
     '<div class="pl-meta">시행일 '+POLICY_VERSION+'</div>'
     +'<h3>무엇이 저장되나요</h3><ul><li>게시물에 올린 <b>사진</b>은 파일 저장소에 저장되고, 글과 함께 가입한 구성원 모두에게 보입니다.</li>'
@@ -4298,7 +4840,9 @@ var POLICY_DOCS={
 var _plFrom=null;
 function openPolicy(doc){
   doc=POLICY_DOCS[doc]?doc:'privacy';
-  document.getElementById('pl-tabs').innerHTML=Object.keys(POLICY_DOCS).map(function(k){
+  var LEGAL=['terms','privacy','content'];
+  document.getElementById('pl-tabs').parentNode.hidden=LEGAL.indexOf(doc)<0;
+  document.getElementById('pl-tabs').innerHTML=LEGAL.map(function(k){
     return '<span class="tab'+(k===doc?' on':'')+'" role="tab" data-k="'+k+'" onclick="openPolicy(this.dataset.k)">'+(POLICY_DOCS[k].short||POLICY_DOCS[k].title)+'</span>';}).join('');
   document.getElementById('pl-title').textContent=POLICY_DOCS[doc].title;
   document.getElementById('pl-body').innerHTML=POLICY_DOCS[doc].html;
