@@ -610,7 +610,31 @@ def login(body: LoginIn, request: Request):
 
 @router.get("/api/auth/me")
 def me(user=Depends(current_user)):
-    return {"id": user["id"], "nickname": user["nickname"]}
+    with db() as con:
+        u = con.execute("select student_id, email, consent from users where id = ?", (user["id"],)).fetchone()
+    consent = None
+    try:
+        consent = json.loads(u["consent"]) if u and u["consent"] else None
+    except Exception:
+        pass
+    return {"id": user["id"], "nickname": user["nickname"], "student_id": u["student_id"] if u else None,
+            "email": u["email"] if u else None, "consent": consent}
+
+
+class PasswordIn(BaseModel):
+    password: str
+
+
+@router.post("/api/auth/password")
+def change_password(body: PasswordIn, request: Request, user=Depends(current_user)):
+    """로그인한 사용자의 비밀번호 변경. 다른 기기의 로그인은 풀고 지금 기기만 남긴다."""
+    limit("pwchange:" + str(user["id"]), 5, 600)
+    if not 6 <= len(body.password) <= 72:
+        raise err(400, "비밀번호는 6~72자로 정해 주세요.", "pw")
+    with db() as con:
+        con.execute("update users set pw_hash = ? where id = ?", (hash_pw(body.password), user["id"]))
+        con.execute("delete from sessions where user_id = ? and token_hash != ?", (user["id"], sha(user["token"])))
+    return {"ok": True}
 
 
 @router.post("/api/auth/logout")
