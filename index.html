@@ -4111,6 +4111,8 @@ function aimColorNear(a,b){return a===b?1:(AIM_COLOR_NEAR[aimPair(a,b)]||0);}
 // q: 내 글(분실물 또는 습득물), p: 비교할 반대쪽 글. 어느 쪽이든 내부에서는 (분실 L, 습득 F)로 맞춰 계산한다.
 // 반환: total(0~100), ok(추천 여부), gate(제외 사유), why(추천 이유), warn(확인할 점), conf(명확한 불일치),
 //       comp(항목별 0~1·null=정보없음), evidence(종류 외에 구별되는 근거가 있는지)
+// 사용법을 보여 주려고 넣은 '[예시]' 글 (실제 물건이 아님) — 유사도 매칭 후보·알림에서 제외
+function aimIsExample(p){return /^\s*\[예시\]/.test((p&&p.title)||'');}
 function aimScore(q,p,aq){
   var qLost=(q.type||'lost')!=='found';
   var L=qLost?q:p,F=qLost?p:q;
@@ -4121,6 +4123,7 @@ function aimScore(q,p,aq){
   var comp={ident:null,color:null,loc:null,date:null,text:null,cat:null};
   var setGate=function(code,msg){if(!gate)gate={code:code,msg:msg};};
   if(p.status&&p.status!=='active')setGate('resolved','해결 완료된 게시물이에요');
+  if(aimIsExample(q)||aimIsExample(p))setGate('example','사용법 안내용 예시 글이에요');   // [예시] 글은 매칭·알림에서 뺀다
   if(p.type&&p.type!==(qLost?'found':'lost'))setGate('kind',qLost?'습득물이 아니에요':'분실물이 아니에요');
 
   // ── 물품 종류 · 하위 종류 · 제품 · 구성 ──
@@ -4247,7 +4250,7 @@ function aimScore(q,p,aq){
 // q 가 분실물이면 습득물 중에서, 습득물이면 분실물 중에서 찾는다.
 function aimRankFull(q,posts,me){
   var want=(q.type||'lost')!=='found'?'found':'lost',aq=aimAnalyze(q);
-  var pool=posts.filter(function(p){return p.type===want&&p.status==='active'&&p.author!==me&&p.id!==q.id;})
+  var pool=posts.filter(function(p){return p.type===want&&p.status==='active'&&p.author!==me&&p.id!==q.id&&!aimIsExample(p);})
     .map(function(p){return {post:p,r:aimScore(q,p,aq)};});
   var out=aimPick(pool);out.want=want;out.pool=pool;
   // 사진 비교 후보: 종류가 맞고 제외 사유가 없는 글 중 점수순 상위(사진 있는 것만)
