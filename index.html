@@ -867,7 +867,7 @@
         </div>
         <div class="afg">
           <div class="afl">새 비밀번호</div>
-          <input class="afi" id="rs-pw" type="password" placeholder="6자 이상" maxlength="72" autocomplete="new-password">
+          <input class="afi" id="rs-pw" type="password" placeholder="영문·숫자·기호 6자 이상" maxlength="72" autocomplete="new-password">
         </div>
         <div class="afg">
           <div class="afl">새 비밀번호 확인</div>
@@ -907,7 +907,7 @@
         </div>
         <div class="afg">
           <div class="afl">비밀번호</div>
-          <input class="afi" id="su-pw" type="password" placeholder="6자 이상" maxlength="72" autocomplete="new-password">
+          <input class="afi" id="su-pw" type="password" placeholder="영문·숫자·기호 6자 이상" maxlength="72" autocomplete="new-password">
         </div>
         <div class="afg">
           <div class="afl">비밀번호 확인</div>
@@ -1070,7 +1070,7 @@
   <div class="cf-box">
     <div class="cf-title">비밀번호 변경</div>
     <div class="afg"><div class="afl">현재 비밀번호</div><input class="afi" id="pw-cur" type="password" maxlength="72" placeholder="지금 쓰는 비밀번호" autocomplete="current-password"></div>
-    <div class="afg"><div class="afl">새 비밀번호</div><input class="afi" id="pw-new" type="password" maxlength="72" placeholder="6자 이상" autocomplete="new-password"></div>
+    <div class="afg"><div class="afl">새 비밀번호</div><input class="afi" id="pw-new" type="password" maxlength="72" placeholder="영문·숫자·기호 6자 이상" autocomplete="new-password"></div>
     <div class="afg"><div class="afl">새 비밀번호 확인</div><input class="afi" id="pw-new2" type="password" maxlength="72" placeholder="다시 입력" autocomplete="new-password" onkeydown="if(event.key==='Enter')submitPwChange()"></div>
     <div class="auth-err" id="pw-err"></div>
     <div class="cf-btns" style="margin-top:14px"><button class="cf-no" onclick="closePwChange()">취소</button><button class="cf-yes" id="pw-btn" onclick="submitPwChange()">변경</button></div>
@@ -1865,6 +1865,8 @@ function switchAuthTab(t){
   clearAuthErr();
 }
 function clearAuthErr(){document.querySelectorAll('.auth-err').forEach(function(e){e.classList.remove('on');});}
+// 비밀번호는 영문·숫자·기호만 (한글·띄어쓰기 금지: 휴대폰에서 한글로 만들면 PC 비밀번호 칸에서 칠 수 없고, 기기마다 한글 저장 방식이 달라 로그인이 안 될 수 있음)
+var PW_CHARS_RE=/^[\x21-\x7E]+$/, PW_CHARS_MSG='비밀번호는 영문·숫자·기호로만 입력해 주세요. (한글·띄어쓰기 불가)';
 function authErr(id,msg){var e=document.getElementById(id);e.textContent=msg;e.classList.add('on');}
 function setBusy(id,on){
   var b=document.getElementById(id);
@@ -1922,6 +1924,7 @@ async function doSignup(){
   if(!/^[a-z0-9._%+-]+$/.test(local)){authErr('su-em-err','학교 이메일의 @ 앞부분을 입력해 주세요.');return;}
   if(!NICK_RE.test(nm)){authErr('su-nm-err','닉네임은 한글·영문·숫자 2~12자로 정해 주세요.');return;}
   if(pw.length<6){authErr('su-pw-err','비밀번호는 6자 이상이어야 해요.');return;}
+  if(!PW_CHARS_RE.test(pw)){authErr('su-pw-err',PW_CHARS_MSG);return;}
   if(pw!==pw2){authErr('su-pw-err','비밀번호가 일치하지 않습니다.');return;}
   var agreed=consentItems();
   if(agreed.length<CONSENT_REQUIRED.length){authErr('su-agree-err','필수 항목에 모두 동의해 주세요.');document.getElementById('su-consent').scrollIntoView({block:'center'});return;}
@@ -1996,6 +1999,7 @@ async function doReset(){
   var code=document.getElementById('rs-code').value.trim(),pw=document.getElementById('rs-pw').value,pw2=document.getElementById('rs-pw2').value;
   if(needCode&&code.length!==6){authErr('rs-code-err','메일로 받은 6자리 인증 코드를 입력해 주세요.');return;}
   if(pw.length<6){authErr('rs-pw-err','비밀번호는 6자 이상이어야 해요.');return;}
+  if(!PW_CHARS_RE.test(pw)){authErr('rs-pw-err',PW_CHARS_MSG);return;}
   if(pw!==pw2){authErr('rs-pw-err','비밀번호가 일치하지 않습니다.');return;}
   setBusy('rs-btn',true);
   try{
@@ -2667,6 +2671,7 @@ async function submitPwChange(){
   if(!cur){er.textContent='현재 비밀번호를 입력해 주세요.';er.classList.add('on');return;}
   if(a===cur){er.textContent='새 비밀번호가 현재 비밀번호와 같아요.';er.classList.add('on');return;}
   if(a.length<6){er.textContent='비밀번호는 6자 이상이어야 해요.';er.classList.add('on');return;}
+  if(!PW_CHARS_RE.test(a)){er.textContent=PW_CHARS_MSG;er.classList.add('on');return;}
   if(a!==b){er.textContent='비밀번호가 일치하지 않습니다.';er.classList.add('on');return;}
   if(!API.changePassword){er.textContent='지금은 바꿀 수 없어요. 로그아웃 후 비밀번호 찾기를 이용해 주세요.';er.classList.add('on');return;}
   setBusy('pw-btn',true);
