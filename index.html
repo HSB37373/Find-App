@@ -3014,9 +3014,14 @@ function openEditPost(id){
   if(p.coords)openRegMap(p.coords);
   syncMapReq();
   closeDet();
+  // 프로필·알림 같은 전체 화면에서 글을 열어 '수정'을 누르면, 수정 창(z-index 1000)이 그 화면(2400~2700) 뒤에 열려 보이지 않았다.
+  // 수정하는 동안 그 화면들을 잠시 숨기고, 수정 창을 닫으면(완료·취소 모두) 다시 보여 준다.
+  ST.editHidden=EDIT_COVER_SCRS.filter(function(k){var e=document.getElementById(k);return e&&e.classList.contains('on');});
+  ST.editHidden.forEach(function(k){document.getElementById(k).classList.remove('on');});
   document.getElementById('reg-ov').classList.add('on');
   document.querySelector('.fab-wrap').style.display='none';
 }
+var EDIT_COVER_SCRS=['profile-scr','notif-scr','set-scr','ai-scr','chatlist-scr','chat-scr','report-scr'];
 
 // ── 채팅: 게시물마다 '글쓴이 ↔ 문의한 사람' 1:1 방 ──
 // 새 메시지는 채팅 화면이 열려 있을 때 2.5초마다 서버에 물어본다
@@ -3568,7 +3573,12 @@ function openReg(){
 }
 function closeReg(){
   document.getElementById('reg-ov').classList.remove('on');
-  document.querySelector('.fab-wrap').style.display='';
+  var hid=ST.editHidden||[];ST.editHidden=null;
+  if(!hid.length){document.querySelector('.fab-wrap').style.display='';return;}
+  // 수정 전에 숨겨 둔 화면을 되돌린다. 프로필은 고친 내용이 보이게 다시 그린다.
+  hid.forEach(function(k){document.getElementById(k).classList.add('on');});
+  if(hid.indexOf('profile-scr')>-1&&ST.profAuthor)openProfile(ST.profAuthor);
+  document.querySelector('.fab-wrap').style.display='none';
 }
 function setType(t){
   var changed=ST.regType!==t;
