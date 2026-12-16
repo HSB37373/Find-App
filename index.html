@@ -3649,7 +3649,7 @@ function handlePhoto(inp){
 // 사진 → 서버(api/analyze) → 습득물: 카테고리·물품명·설명 초안 / 분실물: 카테고리만.
 // 서버가 없으면(정적 호스팅 등) 조용히 건너뜀. 주소는 상대경로여야 함(공개 주소의 /<아이디> 접두어는 서버에 전달되지 않음).
 var _aiSeq=0,_aiFile=null;
-var FOUND_PLACE='학생회관 분실물센터';
+var FOUND_PLACE='분실물센터';   // 습득물 글 셋째 줄 '직접 만나서 드리거나 분실물센터에 맡겨 두겠습니다.' (학생회관은 운영 불가 — 2026-12-16 총학생회 답변)
 function setAiStatus(msg){
   var el=document.getElementById('ai-status');if(!el)return;
   el.style.display=msg?'block':'none';el.textContent=msg||'';
